@@ -88,6 +88,7 @@ builder.Services.AddSingleton<SiteSettingsService>();
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
 builder.Services.AddScoped<PlaceImport>();
+builder.Services.AddScoped<IDbHealth, DbHealth>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Turnstile>();
 builder.Services.AddHostedService<ExpiryService>();
@@ -152,6 +153,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
+
+// Uptime monitors call this every few minutes (see docs/SECURITY.md, "Monitoring").
+app.MapMethods(HealthEndpoint.Path, ["GET", "HEAD"], HealthEndpoint.HandleAsync);
 
 app.MapGet("/robots.txt", (IOptions<SiteOptions> site) =>
 {

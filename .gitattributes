@@ -1,0 +1,6 @@
+# Files that run on the Linux server must keep LF line endings (CRLF breaks shell scripts and unit files).
+*.sh text eol=lf
+deploy/*.service text eol=lf
+deploy/*.timer text eol=lf
+deploy/nginx.conf text eol=lf
+deploy/cityguide.env.example text eol=lf

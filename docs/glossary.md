@@ -28,6 +28,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** An on/off switch that shows or hides a feature without changing code.
 **In this project:** The `FeatureSettings` table, managed at `/admin/settings` (decision 003).
 
+### Health check
+**What it is:** A tiny web address a program can call to ask "are you working?". It answers 200 when healthy and 503 when not.
+**In this project:** `/healthz` reports whether the app can reach its database (decision 020, `Services/Health.cs`).
+
 ### HSTS (HTTP Strict Transport Security)
 **What it is:** A header that tells browsers to use HTTPS only for this site from now on, so nobody can downgrade a visit to plain HTTP.
 **In this project:** Sent by `app.UseHsts()` in production (`Program.cs`); certbot sets up the HTTPS itself.
@@ -56,6 +60,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** Code that runs before and after every Razor Page handler, so one rule can apply to many pages at once.
 **In this project:** `FeaturePageFilter` returns 404 for pages of a switched-off feature (decision 003).
 
+### pg_dump
+**What it is:** PostgreSQL's built-in tool that writes the whole database out as a text file of SQL commands; replaying that file (with `psql`) rebuilds the database.
+**In this project:** Run nightly by `deploy/backup.sh` (decision 020).
+
 ### Rate limiting
 **What it is:** Capping how many requests one visitor (here, one IP address) can make in a time window; extra requests get HTTP 429 "Too Many Requests".
 **In this project:** `Services/RateLimits.cs` limits page views overall, the directory, search, admin login, the public forms and `/suggestions` (decisions 008 and 010). The numbers are configurable in `appsettings.json` under `RateLimits`.
@@ -64,6 +72,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** Single-use backup codes that let you log in when you cannot reach your authenticator app. Each works once.
 **In this project:** 10 are created when 2-step login is turned on and shown once (decision 019, `/admin/security`).
 
+### systemd timer
+**What it is:** Linux's built-in scheduler: a `.timer` file starts a matching `.service` at set times. Unlike cron, `Persistent=true` makes it run once after boot if the server was off at the scheduled time.
+**In this project:** `deploy/cityguide-backup.timer` starts the nightly backup (decision 020).
+
 ### Target framework
 **What it is:** The .NET version a project is built to run on (for example `net10.0`).
 **In this project:** Set in each `.csproj` file (decision 001).
@@ -71,6 +83,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### TOTP (time-based one-time password)
 **What it is:** The 6-digit code an authenticator app shows, recomputed every 30 seconds from a secret key shared once (by QR code) and the current time. Server and phone both compute it, so nothing is sent to your phone.
 **In this project:** Admin 2-step login; the phone's clock must be correct (decision 019).
+
+### Uptime monitor
+**What it is:** An outside service that calls your site every few minutes and emails or messages you when it stops answering.
+**In this project:** Pointed at `/healthz`; setup steps are in `docs/SECURITY.md`.
 
 ### User-Agent
 **What it is:** A request header where the browser or program names itself (for example `Mozilla/5.0 ... Chrome` or `python-requests/2.31`). Easy to fake, so it only catches lazy bots.

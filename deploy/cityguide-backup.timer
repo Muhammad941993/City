@@ -1,0 +1,12 @@
+# /etc/systemd/system/cityguide-backup.timer
+[Unit]
+Description=Run the City Guide backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# If the server was off at 03:30, run once when it comes back.
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

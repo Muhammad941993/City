@@ -46,8 +46,11 @@ public static class RateLimits
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
         // Everything (except static files, which are served earlier in the pipeline): one bucket per IP.
+        // The health check is never limited: a monitor that gets a 429 would report a false outage.
         o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-            RateLimitPartition.GetFixedWindowLimiter(Ip(ctx), _ => Window(limits.GlobalPerMinute, TimeSpan.FromMinutes(1))));
+            ctx.Request.Path.Equals(HealthEndpoint.Path, StringComparison.OrdinalIgnoreCase)
+                ? RateLimitPartition.GetNoLimiter("health")
+                : RateLimitPartition.GetFixedWindowLimiter(Ip(ctx), _ => Window(limits.GlobalPerMinute, TimeSpan.FromMinutes(1))));
 
         // Listing and search pages: every request counts.
         o.AddPolicy(Directory, ctx => RateLimitPartition.GetFixedWindowLimiter($"dir:{Ip(ctx)}", _ => Window(limits.DirectoryPerMinute, TimeSpan.FromMinutes(1))));

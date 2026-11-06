@@ -251,3 +251,16 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Losing the phone without recovery codes needs one SQL command on the server. Recovery codes are shown once; regenerating means turning 2-step off and on. The code page trusts the short-lived "password passed" cookie that Identity issues (SameSite=Strict).
 - **Revisit if:** More people get admin accounts (add per-user setup prompts) or passkeys become easy to support.
 - **Learn more:** `Pages/Admin/Security.cshtml(.cs)`, `LoginCode.cshtml(.cs)`, `Services/TwoFactor.cs`, `tests/CityGuide.Tests/TwoFactorTests.cs`. Glossary: Recovery codes, TOTP.
+
+---
+
+## 020 – Health check at /healthz, nightly pg_dump by a systemd timer
+- **Date:** 2026-11-06
+- **Status:** Accepted
+- **Context:** Without monitoring, the first sign of an outage would be a visitor telling you. There was also no backup mechanism, only advice to make one.
+- **Options considered:** A – ASP.NET `AddHealthChecks` with a detailed JSON report / B – one tiny endpoint, plain text, no details / C – let the monitor just load the home page. For backups: cron vs systemd timer; a script run as the app user vs as `postgres`.
+- **Decision:** B. `/healthz` runs `CanConnectAsync` on the database with a 5-second limit and answers `ok` (200) or `unavailable` (503), with `Cache-Control: no-store`. GET and HEAD both work. It is exempted by name in the global rate limiter and in the bot filter, so protections never cause a false alarm. The database check sits behind a small interface (`IDbHealth`) so tests can simulate an outage, a crash and a hang. Backups: `deploy/backup.sh` run by `cityguide-backup.timer` as the `postgres` OS user (peer login, so no database password is stored anywhere), writing atomically, keeping 14 days, with optional photo archive and `rsync` copy. `.gitattributes` forces LF on server files, because Windows CRLF breaks shell scripts.
+- **Why:** The details a health report could show (versions, connection strings) help attackers more than the owner, and the owner only needs "up or down". Loading the home page as the check would hide a broken database behind cached or static content and would count against rate limits. The timer's `Persistent=true` catches up after downtime, which plain cron does not.
+- **Trade-offs:** `/healthz` proves the app and database answer, not that every page works. The photo-folder backup is a full archive each night (fine for a city directory, wasteful if photos grow to many GB). A backup left on the same disk does not survive a lost server; the docs say so and offer `COPY_TO`.
+- **Revisit if:** Photos get large (switch to incremental sync) or more checks are wanted (disk space, queue lengths): add a second, authenticated endpoint rather than widening this one.
+- **Learn more:** `Services/Health.cs`, `deploy/backup.sh`, `deploy/cityguide-backup.*`, `tests/CityGuide.Tests/HealthTests.cs`, `docs/SECURITY.md` ("Monitoring and backups"). Glossary: Health check, pg_dump, systemd timer, Uptime monitor.

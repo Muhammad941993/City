@@ -1,0 +1,12 @@
+# /etc/systemd/system/cityguide-backup.service  (started by cityguide-backup.timer)
+[Unit]
+Description=City Guide daily backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+# "postgres" can read the database over the local socket without a password.
+User=postgres
+# Optional overrides (UPLOADS_DIR, COPY_TO, KEEP_DAYS...). The leading "-" means the file may be missing.
+EnvironmentFile=-/etc/default/cityguide-backup
+ExecStart=/usr/local/bin/cityguide-backup

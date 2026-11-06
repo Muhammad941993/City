@@ -33,7 +33,7 @@ the best extra defence.
 7. **Secrets:** `/opt/cityguide/cityguide.env` with `chmod 600`, owned by the service user. Also lock down the login-key folder (`DataProtection__KeysPath`, e.g. `/opt/cityguide/keys`): `chmod 700`, owned by the service user, because the keys that sign admin login cookies are stored there as plain files (the app logs a warning about this; it is expected). Never commit either. Use a long unique admin password (a passphrase of 4+ random words is fine).
 8. **HTTPS:** run `certbot --nginx`; the app sends the HSTS header itself in production.
 9. **nginx:** use `deploy/nginx.conf`, then `sudo nginx -t && sudo systemctl reload nginx`.
-10. **Backups:** a daily `pg_dump` copied to another place (another server or cloud storage), and a restore test once. When images are turned on, back up the uploads folder too.
+10. **Backups:** install the nightly backup (see "Monitoring and backups" below), copy it to another place (another server or cloud storage), and do one restore test. When images are turned on, set `UPLOADS_DIR` so the photos are archived too.
 
 11. **Turn on admin 2-step login** (see below) before opening the site to the public.
 
@@ -61,6 +61,84 @@ sudo -u postgres psql cityguide -c "UPDATE \"AspNetUsers\" SET \"TwoFactorEnable
 Anyone who can run this has full access to the server and database anyway, which is why it is the last-resort path.
 The phone's clock must be right (automatic time on), or codes are rejected.
 
+## Monitoring and backups
+
+### Know when the site is down: `/healthz` + an uptime monitor
+
+`https://YOUR-DOMAIN/healthz` answers `ok` (HTTP 200) when the app can reach the database, and `unavailable` (HTTP 503)
+when it cannot or when the database takes longer than 5 seconds. It shows no details, is never cached, and is not rate
+limited or bot filtered, so a monitor never gets a false alarm from our own protections.
+
+1. Make a free account at an uptime monitor (UptimeRobot, Better Stack, Freshping...).
+2. Add an **HTTP(s) monitor** for `https://YOUR-DOMAIN/healthz`, every **5 minutes**. Optionally require the text `ok`.
+3. Add your email (and WhatsApp/Telegram if the service offers it) as the alert contact.
+4. **Test the alert once:** `sudo systemctl stop cityguide` (or `sudo systemctl stop postgresql`), wait for the alert
+   (a few minutes), then start it again and wait for the "up" message. Done only when you have received both.
+
+If the site is behind Cloudflare, the monitor checks the whole path (Cloudflare, nginx, app, database), which is what you want.
+
+### Reading the app log
+
+```bash
+sudo journalctl -u cityguide -n 100 --no-pager          # last 100 lines
+sudo journalctl -u cityguide -f                         # follow live
+sudo journalctl -u cityguide --since "1 hour ago" -p warning   # warnings and errors only
+sudo journalctl -u cityguide | grep -E " 429 |Blocked bot"      # who hit the limits
+sudo journalctl --disk-usage                            # how much space logs use
+```
+
+Log rotation is automatic with systemd (journald). Keep it from growing without limit: in `/etc/systemd/journald.conf`
+set `SystemMaxUse=500M`, then `sudo systemctl restart systemd-journald`. nginx logs are rotated by `logrotate` by default.
+
+### Nightly backup
+
+`deploy/backup.sh` dumps the database with `pg_dump` into a dated, compressed file (`cityguide-2026-11-06-0330.sql.gz`),
+checks the archive is readable, and deletes backups older than 14 days. It never leaves a half-written file behind.
+A systemd timer runs it every night at about 03:30 (and once after boot if the server was off).
+
+Install (once, on the server, from the repo's `deploy/` folder):
+
+```bash
+sudo install -m 755 deploy/backup.sh /usr/local/bin/cityguide-backup
+sudo install -d -m 700 -o postgres -g postgres /var/backups/cityguide
+sudo cp deploy/cityguide-backup.service deploy/cityguide-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cityguide-backup.timer
+sudo systemctl start cityguide-backup.service        # run one now to prove it works
+sudo ls -lh /var/backups/cityguide                   # a new .sql.gz of a sensible size should be there
+systemctl list-timers cityguide-backup.timer         # shows the next run
+```
+
+Optional settings go in `/etc/default/cityguide-backup` (one `NAME=value` per line, no `export`):
+
+| Setting | Meaning |
+|---|---|
+| `KEEP_DAYS=14` | days of backups to keep |
+| `UPLOADS_DIR=/opt/cityguide/uploads` | also archive the photos (set this when photos are on) |
+| `COPY_TO=user@other-server:/backups/cityguide/` | copy each new file elsewhere with `rsync` (set up an SSH key for the `postgres` user first). **A backup on the same disk is not a backup**: do this, or download the files regularly. |
+
+**Restore** (to a new or emptied database; try it once on a spare database before you ever need it):
+
+```bash
+sudo systemctl stop cityguide
+sudo -u postgres dropdb cityguide && sudo -u postgres createdb -O cityguide cityguide
+gunzip -c /var/backups/cityguide/cityguide-DATE.sql.gz | sudo -u postgres psql cityguide
+sudo tar -xzf /var/backups/cityguide/uploads-DATE.tar.gz -C /opt/cityguide      # only if photos are on
+sudo systemctl start cityguide
+```
+
+### Weekly 2-minute check (disk and backup age)
+
+```bash
+df -h /                                                                  # free disk space: worry below 20%
+sudo find /var/backups/cityguide -name 'cityguide-*.sql.gz' -mtime -2 | grep -q . && echo "backup OK" || echo "NO BACKUP IN 2 DAYS"
+systemctl status cityguide-backup.service --no-pager | head -5           # last run result
+```
+
+### Later, not needed for launch
+
+Error tracking (for example Sentry) would show exceptions with details. The log plus the uptime alerts is enough for now.
+
 ## Check it works (after deploy)
 
 ```bash
@@ -83,7 +161,7 @@ on the home, directory, place, add-place and suggestions pages, and the spam-che
 ## Monthly
 
 - Look at the app log for `429` and `Blocked bot` lines (who is hitting the limits) and for repeated failed logins.
-- Change the admin password if anyone else ever had it. Check that backups still restore.
+- Change the admin password if anyone else ever had it. Check that backups still restore (see "Monitoring and backups").
 
 ## Not done on purpose (revisit if needed)
 

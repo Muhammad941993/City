@@ -75,9 +75,10 @@ public class BotFilterMiddleware(RequestDelegate next, ILogger<BotFilterMiddlewa
 
     public Task InvokeAsync(HttpContext ctx)
     {
-        // robots.txt and the sitemap are meant for crawlers.
+        // robots.txt and the sitemap are meant for crawlers; /healthz for uptime monitors (any User-Agent, even curl).
         var path = ctx.Request.Path;
-        if (path.StartsWithSegments("/robots.txt") || path.StartsWithSegments("/sitemap.xml") || !IsBlocked(ctx.Request.Headers.UserAgent))
+        if (path.StartsWithSegments("/robots.txt") || path.StartsWithSegments("/sitemap.xml") || path.StartsWithSegments(HealthEndpoint.Path)
+            || !IsBlocked(ctx.Request.Headers.UserAgent))
             return next(ctx);
 
         logger.LogInformation("Blocked bot {Ip} UA='{UserAgent}' {Path}", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), path);
