@@ -1,0 +1,63 @@
+@page "/admin/security"
+@model CityGuide.Web.Pages.Admin.SecurityModel
+@{
+    ViewData["Title"] = "الأمان";
+    ViewData["AdminNav"] = "security";
+}
+<div class="page">
+    <partial name="_AdminNav" />
+    @if (Model.Flash is not null) { <div class="notice notice-ok" role="status">@Model.Flash</div> }
+    @if (Model.Error is not null) { <div class="notice notice-err" role="alert">@Model.Error</div> }
+
+    @if (Model.RecoveryCodes.Count > 0)
+    {
+        <section class="card pad stack">
+            <h2>أكواد الاسترجاع</h2>
+            <div class="notice notice-ok" role="status">التحقق بخطوتين اشتغل. احفظ الأكواد دي دلوقتي في مكان آمن (مدير كلمات سر أو ورقة). مش هتظهر تاني.</div>
+            <p class="muted small">لو ضاع التليفون، كل كود بيدخّلك مرة واحدة.</p>
+            <ul class="ltr" style="columns:2; font-family:monospace; font-size:1.1rem">
+                @foreach (var c in Model.RecoveryCodes) { <li><code class="recovery">@c</code></li> }
+            </ul>
+        </section>
+    }
+
+    @if (Model.Enabled)
+    {
+        <section class="card pad stack">
+            <h2>التحقق بخطوتين <span class="badge badge-owner">شغّال</span></h2>
+            <p class="muted small">أكواد الاسترجاع المتبقية: <b>@Model.RecoveryLeft</b> من @CityGuide.Web.Services.TwoFactor.RecoveryCodeCount.</p>
+        </section>
+        <section class="card pad stack">
+            <h2>إيقاف التحقق بخطوتين</h2>
+            <p class="muted small">محتاج كلمة السر وكود حالي من التطبيق.</p>
+            <form method="post" asp-page-handler="Disable" class="stack" data-confirm="توقف التحقق بخطوتين؟">
+                <label class="field">كلمة السر
+                    <input class="input ltr" type="password" name="password" autocomplete="current-password" required>
+                </label>
+                <label class="field">كود التطبيق
+                    <input class="input ltr" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10">
+                </label>
+                <button class="btn btn-danger btn-sm">إيقاف</button>
+            </form>
+        </section>
+    }
+    else
+    {
+        <section class="card pad stack">
+            <h2>تشغيل التحقق بخطوتين</h2>
+            <p class="muted small">بعد كلمة السر هيطلب كود من تطبيق على تليفونك (Google Authenticator أو Microsoft Authenticator أو غيرهم). لو حد عرف كلمة السر لوحدها مش هيدخل.</p>
+            <ol class="muted small">
+                <li>افتح التطبيق واختار إضافة حساب ثم مسح رمز QR.</li>
+                <li>لو مش قادر تمسح، اكتب المفتاح ده بإيدك (نوع: مبني على الوقت).</li>
+                <li>اكتب أول كود ظاهر في التطبيق واضغط تفعيل.</li>
+            </ol>
+            <img src="@Model.QrUri" alt="رمز QR لتطبيق المصادقة" width="200" height="200" style="align-self:center; background:#fff; padding:8px; border-radius:8px">
+            <p class="ltr" style="text-align:center"><code id="shared-key" style="font-size:1.1rem; word-break:break-all">@Model.SharedKey</code></p>
+            <form method="post" asp-page-handler="Enable" class="inline-form">
+                <label class="sr-only" for="code">الكود</label>
+                <input class="input ltr" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" placeholder="123456" style="flex:1 1 160px">
+                <button class="btn btn-primary btn-sm">تفعيل</button>
+            </form>
+        </section>
+    }
+</div>

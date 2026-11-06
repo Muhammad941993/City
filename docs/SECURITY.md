@@ -11,7 +11,7 @@ filter, admin hardening); most of the rest is the **server** and cannot be check
 | Directory lists 15 places per page; out-of-range page numbers fall back to a real page. | `Pages/Directory/Category.cshtml.cs` |
 | Rejects requests with no User-Agent or a default scraper-library User-Agent (python-requests, curl, Scrapy, headless browsers...). Search engines and link previews (Google, Bing, WhatsApp...) are allowed. Easy to bypass on purpose, so it is only one layer. | `Services/SecurityMiddleware.cs` |
 | Browser security headers: Content-Security-Policy, `nosniff`, referrer policy, permissions policy, no framing. | `Services/SecurityMiddleware.cs` |
-| Admin: login required, 5 wrong passwords lock the account for 15 minutes, cookie is `HttpOnly` + `Secure` + `SameSite=Strict`, admin pages are never cached or indexed. In production the app **refuses to start** if `Admin__Password` is shorter than 12 characters or still contains `ChangeMe`. | `Program.cs`, `Services/SecurityMiddleware.cs` |
+| Admin: login required (optional 2-step login with an authenticator app, see below), 5 wrong passwords or codes lock the account for 15 minutes, cookie is `HttpOnly` + `Secure` + `SameSite=Strict`, admin pages are never cached or indexed. In production the app **refuses to start** if `Admin__Password` is shorter than 12 characters or still contains `ChangeMe`. | `Program.cs`, `Services/SecurityMiddleware.cs` |
 | Spam check (Cloudflare Turnstile) on the public forms when keys are set; anti-forgery tokens on every POST; HTML output is encoded; database access has no string-built SQL. | `Services/Turnstile.cs`, Razor Pages, EF Core |
 
 **Honest limit:** the phone numbers are public on purpose, so nobody can make them impossible to copy. The goal is to make
@@ -34,6 +34,32 @@ the best extra defence.
 8. **HTTPS:** run `certbot --nginx`; the app sends the HSTS header itself in production.
 9. **nginx:** use `deploy/nginx.conf`, then `sudo nginx -t && sudo systemctl reload nginx`.
 10. **Backups:** a daily `pg_dump` copied to another place (another server or cloud storage), and a restore test once. When images are turned on, back up the uploads folder too.
+
+11. **Turn on admin 2-step login** (see below) before opening the site to the public.
+
+## Admin 2-step login
+
+After the password, the admin must type a 6-digit code from an authenticator app (Google Authenticator, Microsoft
+Authenticator, Aegis...). A stolen password alone is then not enough. Wrong codes count toward the same 5-attempt lockout
+as passwords and share the login rate limit.
+
+**Turn it on:** log in, open **الأمان** (`/admin/security`), scan the QR code (or type the key), enter the first code, press
+*تفعيل*. You then get **10 one-time recovery codes**: save them in a password manager or on paper. They are shown only once.
+On the code page, «افتكر المتصفح ده 30 يوم» skips the code on that browser for 30 days.
+
+**Lost phone:** at the code page choose «استخدم كود استرجاع» and type one recovery code (each works once). Then turn 2-step
+login off and on again at `/admin/security` to get a new key and new codes.
+
+**Lost phone and no recovery codes (emergency reset on the server):** this clears 2-step login so the password alone works
+again. Then log in and set it up again straight away.
+
+```bash
+sudo -u postgres psql cityguide -c "UPDATE \"AspNetUsers\" SET \"TwoFactorEnabled\" = false;" \
+  -c "DELETE FROM \"AspNetUserTokens\" WHERE \"Name\" IN ('AuthenticatorKey','RecoveryCodes');"
+```
+
+Anyone who can run this has full access to the server and database anyway, which is why it is the last-resort path.
+The phone's clock must be right (automatic time on), or codes are rejected.
 
 ## Check it works (after deploy)
 
@@ -61,7 +87,6 @@ on the home, directory, place, add-place and suggestions pages, and the spam-che
 
 ## Not done on purpose (revisit if needed)
 
-- **Admin 2-step login** (authenticator app): ASP.NET Identity supports it; worth adding if more than one person gets admin access.
 - **Hiding numbers behind a tap, or login-only numbers:** would hurt search-engine ranking and everyday use; not chosen.
 - **Non-sequential public IDs** (`/places/1`, `/places/2`...): lets a scraper walk through every place, but the sitemap already lists them all, so hiding the numbers gains little once rate limits exist.
 - **Restricting `/admin` to your own IP:** safest, but breaks when your IP changes; the strong login + lockout + rate limit was chosen instead.

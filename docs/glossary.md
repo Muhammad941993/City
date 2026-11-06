@@ -60,9 +60,17 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** Capping how many requests one visitor (here, one IP address) can make in a time window; extra requests get HTTP 429 "Too Many Requests".
 **In this project:** `Services/RateLimits.cs` limits page views overall, the directory, search, admin login, the public forms and `/suggestions` (decisions 008 and 010). The numbers are configurable in `appsettings.json` under `RateLimits`.
 
+### Recovery codes
+**What it is:** Single-use backup codes that let you log in when you cannot reach your authenticator app. Each works once.
+**In this project:** 10 are created when 2-step login is turned on and shown once (decision 019, `/admin/security`).
+
 ### Target framework
 **What it is:** The .NET version a project is built to run on (for example `net10.0`).
 **In this project:** Set in each `.csproj` file (decision 001).
+
+### TOTP (time-based one-time password)
+**What it is:** The 6-digit code an authenticator app shows, recomputed every 30 seconds from a secret key shared once (by QR code) and the current time. Server and phone both compute it, so nothing is sent to your phone.
+**In this project:** Admin 2-step login; the phone's clock must be correct (decision 019).
 
 ### User-Agent
 **What it is:** A request header where the browser or program names itself (for example `Mozilla/5.0 ... Chrome` or `python-requests/2.31`). Easy to fake, so it only catches lazy bots.

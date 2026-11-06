@@ -19,6 +19,8 @@ public class LoginModel(SignInManager<IdentityUser> signIn) : PageModel
         var result = await signIn.PasswordSignInAsync(email, password, isPersistent: true, lockoutOnFailure: true);
         if (result.Succeeded)
             return LocalRedirect(Url.IsLocalUrl(ReturnUrl) ? ReturnUrl! : "/admin");
+        if (result.RequiresTwoFactor)
+            return RedirectToPage("/Admin/LoginCode", new { returnUrl = Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : null });
 
         Error = result.IsLockedOut ? "الحساب اتقفل مؤقتاً بسبب محاولات كتير. جرب بعد شوية." : "الإيميل أو كلمة السر غلط.";
         return Page();

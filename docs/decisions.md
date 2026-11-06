@@ -238,3 +238,16 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Undo deletes the whole batch, including places the admin edited after importing. Places keep the batch id forever, so the list of batches only grows slowly.
 - **Revisit if:** Admins need to undo part of a batch (add a per-place action) or want a history that outlives deleted places (separate `ImportBatches` table).
 - **Learn more:** `Data/Migrations/20261106060450_AddPlaceImportBatch.cs`, `PlaceImport.UndoAsync`. Glossary: Migration.
+
+---
+
+## 019 – Admin 2-step login with ASP.NET Identity's built-in authenticator support
+- **Date:** 2026-11-06
+- **Status:** Asked user (plan approved: "start task 2"; QRCoder taken from the plan's default)
+- **Context:** `/admin` is public and controls everything; a stolen or guessed password should not be enough.
+- **Options considered:** A – authenticator app (TOTP) via Identity's built-in provider / B – codes by email or SMS / C – hardware keys (passkeys).
+- **Decision:** A. No new tables or migration: Identity already stores the key, the on/off flag and recovery codes. Login: password, then `/admin/login/code` (6-digit code, or a recovery code, with optional «remember this browser 30 days»). Setup and turn-off at `/admin/security` (turn-off needs the password and a current code, and also discards the old key and recovery codes). Both new pages use the existing login rate limit, and wrong codes count toward the existing 5-try lockout. QR image drawn with QRCoder 1.8.1 as an inline `data:` PNG (the CSP already allows `data:` images), so no external service sees the key. Emergency reset is documented in `docs/SECURITY.md`.
+- **Why:** Email and SMS need a paid or extra service and are weaker (SIM swaps, mailbox takeover). TOTP is free, offline and standard. Using Identity's provider avoids writing our own crypto.
+- **Trade-offs:** Losing the phone without recovery codes needs one SQL command on the server. Recovery codes are shown once; regenerating means turning 2-step off and on. The code page trusts the short-lived "password passed" cookie that Identity issues (SameSite=Strict).
+- **Revisit if:** More people get admin accounts (add per-user setup prompts) or passkeys become easy to support.
+- **Learn more:** `Pages/Admin/Security.cshtml(.cs)`, `LoginCode.cshtml(.cs)`, `Services/TwoFactor.cs`, `tests/CityGuide.Tests/TwoFactorTests.cs`. Glossary: Recovery codes, TOTP.

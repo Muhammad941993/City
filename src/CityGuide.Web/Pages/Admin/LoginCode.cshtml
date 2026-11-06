@@ -1,0 +1,30 @@
+@page "/admin/login/code"
+@model CityGuide.Web.Pages.Admin.LoginCodeModel
+@{
+    ViewData["Title"] = "كود التحقق";
+}
+<div class="page narrow" style="margin:0 auto; max-width:440px">
+    <form method="post" class="card pad stack">
+        <h1>@(Model.Recovery ? "كود الاسترجاع" : "كود التحقق")</h1>
+        <p class="muted small">
+            @(Model.Recovery
+                ? "اكتب واحد من أكواد الاسترجاع اللي حفظتها. كل كود بيشتغل مرة واحدة."
+                : "افتح تطبيق المصادقة على تليفونك واكتب الكود المكوّن من 6 أرقام.")
+        </p>
+        @if (Model.Error is not null) { <div class="notice notice-err" role="alert">@Model.Error</div> }
+        <label class="field">@(Model.Recovery ? "كود الاسترجاع" : "الكود")
+            <input class="input ltr" name="code" required autofocus autocomplete="one-time-code"
+                   inputmode="@(Model.Recovery ? "text" : "numeric")" maxlength="24">
+        </label>
+        @if (!Model.Recovery)
+        {
+            <label class="field" style="flex-direction:row; gap:8px; align-items:center">
+                <input type="checkbox" name="remember" value="true"> افتكر المتصفح ده 30 يوم
+            </label>
+        }
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+        <button class="btn btn-primary btn-block" type="submit">دخول</button>
+        @if (Model.Recovery) { <a href="/admin/login/code?returnUrl=@Uri.EscapeDataString(Model.ReturnUrl ?? "")">استخدم كود من التطبيق</a> }
+        else { <a href="/admin/login/code?recovery=true&returnUrl=@Uri.EscapeDataString(Model.ReturnUrl ?? "")">استخدم كود استرجاع</a> }
+    </form>
+</div>

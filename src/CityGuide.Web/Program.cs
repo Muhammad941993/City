@@ -32,7 +32,17 @@ builder.Services
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         o.User.RequireUniqueEmail = true;
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders(); // includes the authenticator-app provider used by 2-step login
+
+// "Remember this browser" for 2-step login lasts 30 days.
+builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(IdentityConstants.TwoFactorRememberMeScheme, o =>
+{
+    o.ExpireTimeSpan = TimeSpan.FromDays(30);
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
 
 // Persist login-cookie keys across restarts/redeploys when a folder is configured (production).
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
@@ -59,6 +69,7 @@ builder.Services.AddRazorPages(o =>
     // Only the site admin has an account; visitors never log in.
     o.Conventions.AuthorizeFolder("/Admin");
     o.Conventions.AllowAnonymousToPage("/Admin/Login");
+    o.Conventions.AllowAnonymousToPage("/Admin/LoginCode"); // second login step: the password already passed
 })
 // Pages of a switched-off feature (see Features) answer 404.
 .AddMvcOptions(o => o.Filters.AddService<FeaturePageFilter>());
