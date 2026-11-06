@@ -89,6 +89,9 @@ public class Place
     [MaxLength(20)]
     public string? SubmitterPhone { get; set; }
 
+    /// <summary>Set on places created by a spreadsheet import; lets the admin undo that whole import.</summary>
+    public Guid? ImportBatchId { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

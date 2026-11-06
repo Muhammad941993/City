@@ -1,0 +1,115 @@
+@page "/admin/import"
+@model CityGuide.Web.Pages.Admin.ImportModel
+@inject CityGuide.Web.Services.CityClock Clock
+@{
+    ViewData["Title"] = "استيراد أماكن";
+    ViewData["AdminNav"] = "import";
+    var p = Model.Preview;
+}
+<div class="page">
+    <partial name="_AdminNav" />
+    @if (Model.Flash is not null) { <div class="notice notice-ok" role="status">@Model.Flash</div> }
+    @if (Model.Error is not null) { <div class="notice notice-err" role="alert">@Model.Error</div> }
+
+    @if (p is not null)
+    {
+        <section class="card pad stack">
+            <h2>معاينة الملف</h2>
+            @if (p.FileError is not null)
+            {
+                <div class="notice notice-err" role="alert">@p.FileError</div>
+            }
+            else
+            {
+                <p>
+                    <b>@p.Valid.Count</b> صف سليم ·
+                    <b>@p.Errors.Count</b> فيه مشكلة ·
+                    <b>@p.Duplicates.Count</b> مكرر
+                    <span class="muted small">(لسه مفيش حاجة اتحفظت)</span>
+                </p>
+
+                @if (p.Warnings.Count > 0)
+                {
+                    <details>
+                        <summary>@p.Warnings.Count تنبيه: نفس الرقم لمكان تاني (هيتضافوا برضه)</summary>
+                        <div class="card table-wrap"><table class="list"><tbody>
+                        @foreach (var w in p.Warnings.Take(200)) { <tr><td>@w.Line</td><td>@w.Name</td><td>@w.Reason</td></tr> }
+                        </tbody></table></div>
+                    </details>
+                }
+
+                @if (p.Errors.Count + p.Duplicates.Count > 0)
+                {
+                    <div class="card table-wrap">
+                        <table class="list">
+                            <thead><tr><th>صف</th><th>الاسم</th><th>السبب</th></tr></thead>
+                            <tbody>
+                            @foreach (var e in p.Errors.Concat(p.Duplicates).OrderBy(x => x.Line).Take(200))
+                            {
+                                <tr><td>@e.Line</td><td>@e.Name</td><td>@e.Reason</td></tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (p.Errors.Count + p.Duplicates.Count > 200) { <p class="muted small">بيظهر أول 200 صف بس.</p> }
+                }
+
+                @if (Model.Token is not null)
+                {
+                    <form method="post" asp-page-handler="Confirm" class="inline-form">
+                        <input type="hidden" name="token" value="@Model.Token">
+                        <button class="btn btn-primary">إضافة الـ @p.Valid.Count مكان السليمين</button>
+                        <span class="muted small">هيتنشروا فورًا وبدون علامة «موثّق» إلا لو العمود verified = yes.</span>
+                    </form>
+                }
+                else
+                {
+                    <div class="notice notice-err">مفيش صفوف سليمة للإضافة.</div>
+                }
+            }
+        </section>
+    }
+
+    <section class="card pad stack">
+        <h2>رفع ملف جديد</h2>
+        <ol class="muted small">
+            <li>نزّل <a href="/admin/import?handler=Template">النموذج</a> واملاه في Excel.</li>
+            <li>احفظه بصيغة «CSV UTF-8».</li>
+            <li>ارفعه هنا. لحد 2000 صف و2 ميجا، وهتشوف معاينة قبل ما أي حاجة تتحفظ.</li>
+        </ol>
+        <form method="post" asp-page-handler="Preview" enctype="multipart/form-data" class="inline-form">
+            <label class="sr-only" for="file">ملف CSV</label>
+            <input class="input" id="file" name="file" type="file" accept=".csv,text/csv" required style="flex:1 1 260px">
+            <button class="btn btn-primary btn-sm">معاينة</button>
+        </form>
+    </section>
+
+    <section class="card pad stack">
+        <h2>التصنيفات والمناطق المسموحة</h2>
+        <p class="muted small">الأسماء لازم تطابق دي (من غير اهتمام بالمسافات والتشكيل وأ/إ/آ وى/ي). الاسم الغلط بيخلي الصف يتخطى، ومفيش تصنيف بيتعمل بالغلط.</p>
+        <b>التصنيفات (الفرعي بين قوسين)</b>
+        <ul>
+            @foreach (var c in Model.Categories)
+            {
+                <li>@c.Name@if (c.Children.Count > 0) { <span class="muted small"> (@string.Join("، ", c.Children.OrderBy(x => x.SortOrder).Select(x => x.Name)))</span> }</li>
+            }
+        </ul>
+        <b>المناطق</b>
+        <p>@string.Join("، ", Model.Areas.Select(a => a.Name))</p>
+    </section>
+
+    @if (Model.Batches.Count > 0)
+    {
+        <section class="card pad stack">
+            <h2>آخر عمليات الاستيراد</h2>
+            @foreach (var b in Model.Batches)
+            {
+                <form method="post" asp-page-handler="Undo" class="inline-form" style="border-top:1px solid var(--line); padding-top:12px" data-confirm="تحذف الـ @b.Count مكان بتوع الاستيراد ده؟">
+                    <input type="hidden" name="batchId" value="@b.BatchId">
+                    <div style="flex:1 1 260px"><b>@b.Count مكان</b> <span class="muted small">· @Fmt.Date(Clock.ToLocal(b.CreatedAt))</span></div>
+                    <button class="btn btn-danger btn-sm">تراجع عن الاستيراد</button>
+                </form>
+            }
+        </section>
+    }
+</div>

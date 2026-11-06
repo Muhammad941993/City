@@ -199,3 +199,42 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Wide screens show fewer cards at once than two columns would. The details link is now less visible than a button, so it relies on the arrow and on people tapping the name.
 - **Revisit if:** Users do not find the place page (add a "التفاصيل" link back), or a denser view is wanted (add a compact toggle).
 - **Learn more:** `Pages/Shared/_PlaceCard.cshtml`, "Place cards" in `wwwroot/css/site.css`.
+
+---
+
+## 016 – Bulk import: preview first, server keeps the file, re-check on confirm
+- **Date:** 2026-11-06
+- **Status:** Accepted
+- **Context:** An empty directory looks dead and adding places one by one takes days. Imports can be wrong (typos, duplicates), so they must be safe to try.
+- **Options considered:** A – import straight away on upload / B – preview, then confirm using rows sent back by the browser / C – preview, keep the file on the server, re-check it on confirm.
+- **Decision:** C. `/admin/import` takes a CSV, shows counts and a table of bad rows with Arabic reasons, and saves nothing. The file is held in the app's memory cache for 30 minutes under a random token. Confirm re-runs the full check on that file, then saves every valid row with one `SaveChanges` call (one database transaction: all or nothing). The token is removed first, so a double click cannot import twice. Limits: 2000 rows, 2 MB, admin only.
+- **Why:** Re-checking on the server means the browser cannot inject rows or ids. Categories and areas are matched by name and never created, so a typo makes an error row instead of a junk category. Same phone and same name is skipped; the same phone with another name only warns (shared numbers are common).
+- **Trade-offs:** The cache lives in one process, so a restart or a second server loses a pending preview (the admin just uploads again). Imported places are published at once and unverified unless `verified` says yes. `.xlsx` is not supported; use «CSV UTF-8».
+- **Revisit if:** The app runs on several servers (store the file in the database or on disk instead).
+- **Learn more:** `Services/PlaceImport.cs`, `Pages/Admin/Import.cshtml(.cs)`, `tests/CityGuide.Tests/PlaceImportTests.cs`. Glossary: CSV, Memory cache, Normalization.
+
+---
+
+## 017 – CsvHelper 33.1.0 for reading CSV files
+- **Date:** 2026-11-06
+- **Status:** Asked user
+- **Context:** Arabic addresses contain commas and line breaks inside quotes, which breaks naive `Split(',')` parsing.
+- **Options considered:** A – CsvHelper / B – hand-written parser.
+- **Decision:** A. Version pinned to 33.1.0: the newest release on NuGet (34.0.0) is a rewrite with a different API and little documentation, so we stay on the established one. Delimiter detection and the BOM are handled by our own few lines around it.
+- **Why:** Quoted fields, escaped quotes and odd line endings are the classic CSV bugs; a mature library already handles them.
+- **Trade-offs:** One more dependency to keep updated.
+- **Revisit if:** A security fix lands only in a newer major version, or the new API is documented and stable.
+- **Learn more:** `Services/PlaceImport.cs` (`Read`), glossary: Delimiter, NuGet package.
+
+---
+
+## 018 – ImportBatchId on Places for "undo this import"
+- **Date:** 2026-11-06
+- **Status:** Asked user
+- **Context:** A wrong import of hundreds of rows could otherwise only be fixed by deleting places one by one.
+- **Options considered:** A – no schema change, manual cleanup / B – nullable `Places.ImportBatchId` (uuid) with an index, and an undo button.
+- **Decision:** B. Each confirmed import gets a new random batch id stamped on its places. The import page lists the recent batches with a «تراجع عن الاستيراد» button that deletes every place of that batch (and any photos added to them since).
+- **Why:** One click undoes a mistake; the column is nullable, so existing places and normal submissions are untouched. The migration is small and reversible (`ef migrations remove` before deploy, or its `Down`).
+- **Trade-offs:** Undo deletes the whole batch, including places the admin edited after importing. Places keep the batch id forever, so the list of batches only grows slowly.
+- **Revisit if:** Admins need to undo part of a batch (add a per-place action) or want a history that outlives deleted places (separate `ImportBatches` table).
+- **Learn more:** `Data/Migrations/20261106060450_AddPlaceImportBatch.cs`, `PlaceImport.UndoAsync`. Glossary: Migration.

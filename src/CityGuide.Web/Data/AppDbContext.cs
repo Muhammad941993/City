@@ -39,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne(p => p.Area).WithMany().HasForeignKey(p => p.AreaId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(p => p.Images).WithOne().HasForeignKey(i => i.PlaceId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(p => new { p.Status, p.CategoryId });
+            e.HasIndex(p => p.ImportBatchId);
         });
 
         b.Entity<Property>(e =>

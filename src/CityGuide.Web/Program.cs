@@ -76,6 +76,8 @@ builder.Services.AddRateLimiter(o => RateLimits.Configure(o, rateLimits));
 builder.Services.AddSingleton<SiteSettingsService>();
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
+builder.Services.AddScoped<PlaceImport>();
+builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Turnstile>();
 builder.Services.AddHostedService<ExpiryService>();
 

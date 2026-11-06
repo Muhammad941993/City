@@ -4,9 +4,21 @@ Terms used in this project, explained simply. Alphabetical.
 
 ---
 
+### BOM (byte order mark)
+**What it is:** An invisible 3-byte marker at the start of a UTF-8 text file. Excel writes one when you save «CSV UTF-8» and needs one to show Arabic correctly when opening a file.
+**In this project:** The import ignores it when reading; the downloadable template includes it (decision 016).
+
 ### Content-Security-Policy (CSP)
 **What it is:** A response header telling the browser exactly which scripts, styles, fonts and frames a page may load; everything else is blocked. It limits the damage if an attacker ever manages to inject code into a page.
 **In this project:** Set in `Services/SecurityMiddleware.cs`. Because it forbids inline `onclick=`/`<script>`, page behaviour lives in `wwwroot/js/site.js` and uses `data-*` attributes (decision 010).
+
+### CSV (comma-separated values)
+**What it is:** A plain-text spreadsheet: one row per line, cells separated by a delimiter. Cells with commas or line breaks are wrapped in quotes.
+**In this project:** The format of the bulk place import (`Services/PlaceImport.cs`, decision 016).
+
+### Delimiter
+**What it is:** The character separating cells in a CSV: `,` `;` or a tab. Excel picks it from the computer's regional settings, so Egyptian and European machines often produce `;`.
+**In this project:** `PlaceImport` reads the header line and picks the most common of the three.
 
 ### EF Core (Entity Framework Core)
 **What it is:** A library that lets C# code read and write a database using objects instead of hand-written SQL.
@@ -23,6 +35,18 @@ Terms used in this project, explained simply. Alphabetical.
 ### In-memory database
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.
 **In this project:** Used only in Development when `Database:InMemory=true` (decision 002).
+
+### Memory cache (IMemoryCache)
+**What it is:** A key-value store inside the running app's RAM where entries expire after a set time and vanish on restart.
+**In this project:** Holds an uploaded import file for 30 minutes between preview and confirm (decision 016).
+
+### Migration (EF Core)
+**What it is:** A generated C# file describing one change to the database structure, applied in order when the app starts.
+**In this project:** `Data/Migrations/*AddPlaceImportBatch*` adds `Places.ImportBatchId` (decision 018).
+
+### Normalization (of names)
+**What it is:** Reducing text to a standard form before comparing, so trivially different spellings match.
+**In this project:** `PlaceImport.NameKey` ignores spaces, case, diacritics and the أ/إ/آ and ى/ي variants when matching categories, areas and duplicate names.
 
 ### NuGet package
 **What it is:** A downloadable library for .NET projects, listed in the `.csproj` file.

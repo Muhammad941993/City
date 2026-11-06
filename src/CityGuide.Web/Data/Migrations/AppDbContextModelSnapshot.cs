@@ -129,6 +129,9 @@ namespace CityGuide.Web.Data.Migrations
                     b.Property<int?>("EditOfPlaceId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Is24Hours")
                         .HasColumnType("boolean");
 
@@ -182,6 +185,8 @@ namespace CityGuide.Web.Data.Migrations
                     b.HasIndex("AreaId");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("ImportBatchId");
 
                     b.HasIndex("Status", "CategoryId");
 
