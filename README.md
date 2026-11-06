@@ -29,7 +29,7 @@ src/CityGuide.Web/
   Domain/      entities, enums, listing rules, opening hours, phone helpers
   Data/        AppDbContext, migrations, seeder (categories, placeholder districts, emergency numbers, admin user), dev-only DemoData
   Services/    search/filtering, image store, moderation, feature switches, site settings, suggestions, rate limits, security middleware, Turnstile
-  Pages/       public pages + Admin/ (review queue, places, bulk import, properties, categories & districts, suggestions, settings, 2-step login)
+  Pages/       public pages + Admin/ (review queue, action log, places, bulk import, properties, categories & districts, suggestions, settings, 2-step login)
 tests/CityGuide.Tests/   xUnit tests (rules, search, moderation, images, security, paging, suggestions, place import, 2-step login)
 deploy/      systemd units (app, nightly backup), backup script, nginx config, environment file example
 docs/        decisions.md (why things are the way they are), glossary.md, SECURITY.md (launch checklist)

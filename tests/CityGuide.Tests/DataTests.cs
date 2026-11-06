@@ -29,7 +29,7 @@ public class DataTests : IDisposable
 
     private Moderation NewModeration() => new(_db,
         new ImageStore(Options.Create(new ImageOptions { UploadPath = _uploads }), new FakeEnv()),
-        new CityClock(Options.Create(new SiteOptions())));
+        new CityClock(Options.Create(new SiteOptions())), TestLog.Create(_db));
 
     private Property AddProperty(Action<Property> setup)
     {

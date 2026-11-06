@@ -10,7 +10,7 @@ namespace CityGuide.Web.Pages.Admin.Properties;
 /// <summary>Create (no id) or manage a property: edit fields, photos, status, badges.</summary>
 [RequestSizeLimit(100 * 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = 100 * 1024 * 1024)]
-public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock) : PageModel
+public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock, AdminLog log) : PageModel
 {
     [BindProperty] public PropertyInput Input { get; set; } = new();
 
@@ -48,6 +48,7 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
             if (ModelState.IsValid)
             {
                 var now = clock.UtcNow;
+                var isNew = p is null;
                 if (p is null)
                 {
                     p = new Property { CreatedAt = now, Status = ListingStatus.Pending };
@@ -61,6 +62,8 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
                 if (publish && p.Status != ListingStatus.Published)
                     ListingRules.Approve(p, now);
                 await db.SaveChangesAsync();
+                await log.WriteAsync(isNew ? "property.create" : "property.edit", "Property", p.Id,
+                    $"{(isNew ? "إضافة" : "تعديل")} «{p.Title}»" + (publish ? " مع النشر" : ""));
                 Flash = "تم الحفظ.";
                 return RedirectToPage(new { id = p.Id });
             }
@@ -83,6 +86,8 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
         else if (flag == "featured") p.IsFeatured = !p.IsFeatured;
         p.UpdatedAt = clock.UtcNow;
         await db.SaveChangesAsync();
+        await log.WriteAsync("property.flag", "Property", id,
+            flag == "verified" ? $"{(p.IsVerified ? "توثيق" : "إلغاء توثيق")} «{p.Title}»" : $"{(p.IsFeatured ? "تمييز" : "إلغاء تمييز")} «{p.Title}»");
         return RedirectToPage(new { id });
     }
 

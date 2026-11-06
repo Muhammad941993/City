@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CityGuide.Web.Services;
 
 /// <summary>Admin actions that change what visitors see.</summary>
-public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
+public class Moderation(AppDbContext db, ImageStore images, CityClock clock, AdminLog log)
 {
     public async Task<bool> ApprovePropertyAsync(int id)
     {
@@ -13,6 +13,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
         if (p is null) return false;
         ListingRules.Approve(p, clock.UtcNow);
         await db.SaveChangesAsync();
+        await log.WriteAsync("property.approve", "Property", id, $"نشر / تجديد «{p.Title}»");
         return true;
     }
 
@@ -22,6 +23,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
         if (p is null) return false;
         ListingRules.Reject(p, reason, clock.UtcNow);
         await db.SaveChangesAsync();
+        await log.WriteAsync("property.reject", "Property", id, $"رفض «{p.Title}»" + Why(reason));
         return true;
     }
 
@@ -31,6 +33,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
         if (p is null) return false;
         ListingRules.Close(p, clock.UtcNow);
         await db.SaveChangesAsync();
+        await log.WriteAsync("property.close", "Property", id, $"إغلاق «{p.Title}»");
         return true;
     }
 
@@ -38,10 +41,14 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
     {
         var p = await db.Properties.Include(x => x.Images).FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return;
+        var title = p.Title;
         foreach (var img in p.Images) images.Delete(img.FileName);
         db.Properties.Remove(p);
         await db.SaveChangesAsync();
+        await log.WriteAsync("property.delete", "Property", id, $"حذف «{title}»");
     }
+
+    private static string Why(string? reason) => string.IsNullOrWhiteSpace(reason) ? "" : $" — السبب: {reason.Trim()}";
 
     /// <summary>
     /// Publishes a new place, or — for a suggested correction — copies the suggestion onto the
@@ -59,6 +66,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
             p.RejectionReason = null;
             p.UpdatedAt = now;
             await db.SaveChangesAsync();
+            await log.WriteAsync("place.approve", "Place", p.Id, $"نشر «{p.Name}»");
             return p.Id;
         }
 
@@ -70,6 +78,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
             p.Status = ListingStatus.Published;
             p.UpdatedAt = now;
             await db.SaveChangesAsync();
+            await log.WriteAsync("place.approve", "Place", p.Id, $"نشر «{p.Name}» (الأصل اتحذف قبل كده)");
             return p.Id;
         }
 
@@ -88,8 +97,10 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
             p.Images.Clear();
         }
 
+        var suggestedName = p.Name;
         db.Places.Remove(p);
         await db.SaveChangesAsync();
+        await log.WriteAsync("place.approve_edit", "Place", original.Id, $"اعتماد تعديل مقترح على «{original.Name}» (الاسم المقترح: {suggestedName})");
         return original.Id;
     }
 
@@ -98,7 +109,8 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
         var p = await db.Places.Include(x => x.Images).FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return false;
 
-        if (p.EditOfPlaceId is not null)
+        var wasCorrection = p.EditOfPlaceId is not null;
+        if (wasCorrection)
         {
             // A rejected correction has nothing to keep.
             foreach (var img in p.Images) images.Delete(img.FileName);
@@ -111,6 +123,8 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
             p.UpdatedAt = clock.UtcNow;
         }
         await db.SaveChangesAsync();
+        await log.WriteAsync("place.reject", "Place", wasCorrection ? p.EditOfPlaceId : p.Id,
+            (wasCorrection ? $"رفض تعديل مقترح على مكان (الاسم المقترح: {p.Name})" : $"رفض / إخفاء «{p.Name}»") + Why(reason));
         return true;
     }
 
@@ -118,6 +132,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
     {
         var p = await db.Places.Include(x => x.Images).FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return;
+        var name = p.Name;
         var suggestions = await db.Places.Include(x => x.Images).Where(x => x.EditOfPlaceId == id).ToListAsync();
         foreach (var x in suggestions.Append(p))
         {
@@ -125,5 +140,6 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock)
             db.Places.Remove(x);
         }
         await db.SaveChangesAsync();
+        await log.WriteAsync("place.delete", "Place", id, $"حذف «{name}»" + (suggestions.Count > 0 ? $" مع {suggestions.Count} تعديل مقترح" : ""));
     }
 }

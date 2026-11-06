@@ -31,7 +31,7 @@ public class ImportPreview
 public record ImportResult(Guid BatchId, int Added, int Skipped);
 
 /// <summary>Bulk import of places from a CSV file: parse, validate, save, undo.</summary>
-public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images)
+public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images, AdminLog log)
 {
     public const int MaxRows = 2000;
     public const int MaxBytes = 2 * 1024 * 1024;
@@ -288,6 +288,7 @@ public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images)
             });
         }
         await db.SaveChangesAsync();
+        await log.WriteAsync("import.add", "Import", null, $"استيراد {preview.Valid.Count} مكان من ملف (تخطي {preview.Skipped}) — رقم الدفعة {batch:N}");
         return new ImportResult(batch, preview.Valid.Count, preview.Skipped);
     }
 
@@ -298,6 +299,8 @@ public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images)
         foreach (var img in places.SelectMany(p => p.Images)) images.Delete(img.FileName);
         db.Places.RemoveRange(places);
         await db.SaveChangesAsync();
+        if (places.Count > 0)
+            await log.WriteAsync("import.undo", "Import", null, $"تراجع عن استيراد: اتحذف {places.Count} مكان — رقم الدفعة {batchId:N}");
         return places.Count;
     }
 

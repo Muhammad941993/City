@@ -59,13 +59,19 @@
     </section>
 
     <details class="card pad" open="@(Model.ShowReport ? "open" : null)">
-        <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; gap:8px">@Icons.Svg("flag", 20) بلّغ عن خطأ في البيانات</summary>
+        <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; gap:8px">@Icons.Svg("flag", 20) بلّغ عن خطأ أو اطلب حذف الرقم</summary>
         <form method="post" asp-page-handler="Report" class="stack" style="margin-top:12px">
-            <label class="field">إيه الغلط؟
-                <textarea class="input" name="message" maxlength="500" required placeholder="مثال: الرقم ده مش شغال، أو المحل نقل"></textarea>
+            <div class="notice" role="note">
+                <b>الرقم ده رقمك ومش عايزه يظهر؟</b> اضغط «طلب حذف الرقم» تحت. بنراجع الطلبات دي الأول قبل أي حاجة تانية.
+            </div>
+            <label class="field">إيه الغلط؟ <span class="hint">(مطلوب للبلاغ، واختياري لطلب الحذف)</span>
+                <textarea class="input" name="message" maxlength="450" placeholder="مثال: الرقم ده مش شغال، أو المحل نقل"></textarea>
             </label>
             <partial name="_Turnstile" />
-            <button class="btn btn-primary" type="submit">ابعت البلاغ</button>
+            <div class="actions">
+                <button class="btn btn-primary" type="submit" name="kind" value="report" formnovalidate>ابعت البلاغ</button>
+                <button class="btn btn-danger" type="submit" name="kind" value="remove">طلب حذف الرقم</button>
+            </div>
             <a class="small" href="/places/add?editOf=@p.Id">أو اقترح تعديل البيانات بنفسك</a>
         </form>
     </details>

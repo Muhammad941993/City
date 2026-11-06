@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CityGuide.Web.Pages.Admin;
 
 /// <summary>Review queue: new listings, suggested corrections, listings about to expire, and visitor reports.</summary>
-public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock) : PageModel
+public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock, AdminLog log) : PageModel
 {
     public List<Property> PendingProperties { get; private set; } = new();
     public List<Place> PendingPlaces { get; private set; } = new();
@@ -42,8 +42,11 @@ public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock)
             .Where(p => p.Status == ListingStatus.Published && p.ExpiresAt != null && p.ExpiresAt > now && p.ExpiresAt <= soon)
             .OrderBy(p => p.ExpiresAt).ToListAsync();
 
+        // "Remove my number" requests come first, then newest first.
         Reports = await db.Reports.AsNoTracking().Include(r => r.Place).Include(r => r.Property)
-            .Where(r => !r.IsResolved).OrderByDescending(r => r.CreatedAt).Take(50).ToListAsync();
+            .Where(r => !r.IsResolved)
+            .OrderByDescending(r => r.Message.StartsWith(Report.RemovalPrefix))
+            .ThenByDescending(r => r.CreatedAt).Take(50).ToListAsync();
 
         PublishedProperties = await db.Properties.WherePubliclyVisible(now).CountAsync(p => p.Status == ListingStatus.Published);
         PublishedPlaces = await db.Places.CountAsync(p => p.Status == ListingStatus.Published && p.EditOfPlaceId == null);
@@ -101,7 +104,27 @@ public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock)
         {
             r.IsResolved = true;
             await db.SaveChangesAsync();
+            await log.WriteAsync("report.resolve", r.PlaceId is not null ? "Place" : "Property", r.PlaceId ?? r.PropertyId,
+                $"إغلاق بلاغ: {r.DisplayMessage}");
         }
+        return RedirectToPage();
+    }
+
+    /// <summary>
+    /// For a "remove my number" request: hides the place from the public right away (it can be restored from
+    /// its admin page) and closes every open report about it.
+    /// </summary>
+    public async Task<IActionResult> OnPostHidePlaceAsync(int id)
+    {
+        var r = await db.Reports.FindAsync(id);
+        if (r?.PlaceId is not { } placeId) return RedirectToPage();
+
+        await moderation.RejectPlaceAsync(placeId, "بناءً على طلب صاحب الرقم");
+        var open = await db.Reports.Where(x => x.PlaceId == placeId && !x.IsResolved).ToListAsync();
+        foreach (var x in open) x.IsResolved = true;
+        await db.SaveChangesAsync();
+        await log.WriteAsync("report.remove_number", "Place", placeId, $"إخفاء المكان بناءً على طلب حذف الرقم وإغلاق {open.Count} بلاغ");
+        Flash = "تم إخفاء المكان وإغلاق الطلب.";
         return RedirectToPage();
     }
 }

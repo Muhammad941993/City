@@ -10,7 +10,7 @@ namespace CityGuide.Web.Pages.Admin.Places;
 /// <summary>Create (no id) or manage a directory place. Places the admin adds are published directly.</summary>
 [RequestSizeLimit(60 * 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = 60 * 1024 * 1024)]
-public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock, FeatureService features) : PageModel
+public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock, FeatureService features, AdminLog log) : PageModel
 {
     [BindProperty] public PlaceInput Input { get; set; } = new();
 
@@ -51,6 +51,7 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
             if (ModelState.IsValid)
             {
                 var now = clock.UtcNow;
+                var isNew = p is null;
                 if (p is null)
                 {
                     p = new Place { CreatedAt = now, Status = ListingStatus.Published };
@@ -62,6 +63,7 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
                 foreach (var name in saved)
                     p.Images.Add(new PlaceImage { FileName = name, SortOrder = order++ });
                 await db.SaveChangesAsync();
+                await log.WriteAsync(isNew ? "place.create" : "place.edit", "Place", p.Id, $"{(isNew ? "إضافة" : "تعديل")} «{p.Name}»");
                 Flash = "تم الحفظ.";
                 return RedirectToPage(new { id = p.Id });
             }
@@ -94,6 +96,7 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
         if (p is null) return NotFound();
         p.IsVerified = !p.IsVerified;
         await db.SaveChangesAsync();
+        await log.WriteAsync("place.verify", "Place", id, $"{(p.IsVerified ? "توثيق" : "إلغاء توثيق")} «{p.Name}»");
         return RedirectToPage(new { id });
     }
 

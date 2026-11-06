@@ -160,7 +160,7 @@ on the home, directory, place, add-place and suggestions pages, and the spam-che
 
 ## Monthly
 
-- Look at the app log for `429` and `Blocked bot` lines (who is hitting the limits) and for repeated failed logins.
+- Skim `/admin/log` (who changed or deleted what), and look at the app log for `429` and `Blocked bot` lines (who is hitting the limits) and for repeated failed logins.
 - Change the admin password if anyone else ever had it. Check that backups still restore (see "Monitoring and backups").
 
 ## Not done on purpose (revisit if needed)

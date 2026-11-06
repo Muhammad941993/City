@@ -89,6 +89,8 @@ builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
 builder.Services.AddScoped<PlaceImport>();
 builder.Services.AddScoped<IDbHealth, DbHealth>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AdminLog>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Turnstile>();
 builder.Services.AddHostedService<ExpiryService>();

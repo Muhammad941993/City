@@ -14,6 +14,7 @@
     <a class="chip" href="/admin/taxonomy" aria-current="@Cur("taxonomy")">التصنيفات والمناطق</a>
     <a class="chip" href="/admin/suggestions" aria-current="@Cur("suggestions")">الاقتراحات@(newSuggestions > 0 ? $" ({newSuggestions})" : "")</a>
     <a class="chip" href="/admin/settings" aria-current="@Cur("settings")">الإعدادات</a>
+    <a class="chip" href="/admin/log" aria-current="@Cur("log")">السجل</a>
     <a class="chip" href="/admin/security" aria-current="@Cur("security")">الأمان</a>
     <form method="post" action="/admin/login?handler=Logout" style="margin-inline-start:auto">
         @Html.AntiForgeryToken()

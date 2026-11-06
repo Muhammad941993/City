@@ -282,3 +282,29 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** The share image says nothing in words. Short numbers (123, 122) are kept as-is in JSON-LD and are not valid international numbers; search engines tolerate it. Opening hours cover all days except the weekly day off (the data has no per-day hours).
 - **Revisit if:** Rich Results Test shows warnings (adjust fields), or you want a per-city share image with text (add a shaping library such as SkiaSharp.HarfBuzz).
 - **Learn more:** `Services/Seo.cs`, `Pages/Shared/_Layout.cshtml`, `Pages/Directory/Category.cshtml`, `tools/icongen`, `tests/CityGuide.Tests/SeoTests.cs`. Glossary: Canonical URL, JSON-LD, noindex, Web app manifest.
+
+---
+
+## 022 – "Remove my number" is a marked report, handled first in the queue
+- **Date:** 2026-11-06
+- **Status:** Accepted
+- **Context:** Anyone can submit a place with someone else's phone number. The owner of that number needs an obvious, fast way to get it removed, without us building accounts or a new workflow.
+- **Options considered:** A – a separate `RemovalRequests` table and page / B – reuse reports, with a marker on the message / C – only a line of text telling people to use WhatsApp.
+- **Decision:** B. The report form on every place page now has a plain note and two buttons: «ابعت البلاغ» and «طلب حذف الرقم». The removal button needs no text and saves a normal `Report` whose message starts with `Report.RemovalPrefix`. In `/admin` those reports are sorted first, get a «طلب حذف رقم» badge, and have a one-click «إخفاء المكان وإغلاق الطلب» button: it rejects the place (so it disappears from the public but can be restored from its admin page) and closes every open report about it. The policy page and the add-a-place form now say that numbers need their owner's permission and that removal is always possible.
+- **Why:** The plan said "no new table: reports already exist", and a marker needs no migration. Hiding instead of deleting makes a wrong or abusive request reversible. Everything stays one admin queue.
+- **Trade-offs:** The marker is a text prefix, so a visitor typing the same words in a plain report would be treated as a removal request (they just get priority; nothing is hidden without the admin's click). We do not verify that the requester really owns the number; the admin decides, and hiding is reversible. Anyone can also abuse the button to hide a competitor's number, which is why the click is the admin's, not automatic.
+- **Revisit if:** There are many requests or abuse (add a `Kind` column and a reply-by-WhatsApp step to confirm ownership).
+- **Learn more:** `Domain/Entities.cs` (`Report`), `Pages/Places/Details.cshtml(.cs)`, `Pages/Admin/Index.cshtml(.cs)` (`HidePlace`), `tests/CityGuide.Tests/TrustTests.cs`.
+
+---
+
+## 023 – Admin action log (new `AdminLog` table, best-effort writes)
+- **Date:** 2026-11-06
+- **Status:** Asked user
+- **Context:** Once a second person has admin access, "who deleted this?" has no answer, and a mistaken delete leaves no trace.
+- **Options considered:** A – rely on the server log files / B – a database table written by a small service and shown at `/admin/log` / C – full row-version history of every change.
+- **Decision:** B. New table `AdminLog` (time, admin login, action key, target type and id, a short Arabic summary written at the time). `AdminLog.WriteAsync` is called by `Moderation` (approve, reject, close, delete of places and properties), the place and property editors (create, edit, verify, flags), the CSV import and its undo, and the report buttons. `/admin/log` is read-only, newest first, 50 per page, filterable by action. The summary includes the name, so a deleted place is still readable in the log.
+- **Why:** A table is searchable from the admin, survives log rotation, and costs one small migration. Full history (C) is much bigger than the need.
+- **Trade-offs:** Writes are best effort in a separate save: if the log write fails the action stands and the failure goes to the app log, so a moderation click never fails because of the log, but in rare cases an action could be missing from it. Not logged: category/area edits, settings changes, photo deletion, logins. There is no automatic cleanup; the table grows by a few rows per admin action.
+- **Revisit if:** Several admins need stronger guarantees (write the log row in the same transaction as the change) or the table gets large (delete rows older than a year).
+- **Learn more:** `Domain/AdminLogEntry.cs`, `Services/AdminLog.cs`, `Pages/Admin/Log.cshtml(.cs)`, migration `AddAdminLog`. Glossary: Audit log.

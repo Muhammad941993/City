@@ -197,4 +197,17 @@ public class Report
 
     public bool IsResolved { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// A "remove my number" request is an ordinary report whose message starts with this marker, so no extra
+    /// column or table is needed. The admin queue shows these first.
+    /// </summary>
+    public const string RemovalPrefix = "[طلب حذف الرقم] ";
+
+    public const int MessageMax = 500;
+
+    public bool IsRemovalRequest => Message.StartsWith(RemovalPrefix, StringComparison.Ordinal);
+
+    /// <summary>The visitor's text with the marker removed.</summary>
+    public string DisplayMessage => IsRemovalRequest ? Message[RemovalPrefix.Length..] : Message;
 }

@@ -1,0 +1,55 @@
+@page "/admin/log"
+@model CityGuide.Web.Pages.Admin.LogModel
+@inject CityGuide.Web.Services.CityClock Clock
+@{
+    ViewData["Title"] = "سجل الإجراءات";
+    ViewData["AdminNav"] = "log";
+    string PageLink(int p) => "/admin/log?p=" + p + (string.IsNullOrEmpty(Model.Action) ? "" : "&action=" + Uri.EscapeDataString(Model.Action));
+}
+<div class="page">
+    <partial name="_AdminNav" />
+
+    <section class="card pad stack">
+        <h2>سجل الإجراءات</h2>
+        <p class="muted small">كل اللي اتعمل من لوحة التحكم: مين عمل إيه وإمتى. السجل للقراءة فقط.</p>
+        <form method="get" class="inline-form">
+            <label class="sr-only" for="action">نوع الإجراء</label>
+            <select id="action" name="action" class="input" data-autosubmit>
+                <option value="">كل الإجراءات</option>
+                @foreach (var a in CityGuide.Web.Services.AdminLog.Labels)
+                {
+                    <option value="@a.Key" selected="@(Model.Action == a.Key)">@a.Value</option>
+                }
+            </select>
+            <noscript><button class="btn btn-sm" type="submit">تصفية</button></noscript>
+        </form>
+    </section>
+
+    <div class="card table-wrap">
+        <table class="list">
+            <thead><tr><th>الوقت</th><th>الأدمن</th><th>الإجراء</th><th>التفاصيل</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Items)
+            {
+                var url = CityGuide.Web.Services.AdminLog.TargetUrl(e);
+                <tr>
+                    <td class="small">@Fmt.Date(Clock.ToLocal(e.At)) <span class="muted ltr">@Clock.ToLocal(e.At).ToString("HH:mm")</span></td>
+                    <td class="small ltr">@e.Admin</td>
+                    <td>@CityGuide.Web.Services.AdminLog.Label(e.Action)</td>
+                    <td>@e.Summary@if (url is not null) { <text> · </text><a href="@url">فتح</a> }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Items.Count == 0) { <div class="empty">مفيش إجراءات مسجلة لسه.</div> }
+    </div>
+
+    @if (Model.Pages > 1)
+    {
+        <nav class="pager" aria-label="الصفحات">
+            @if (Model.PageNumber > 1) { <a class="btn btn-sm" href="@PageLink(Model.PageNumber - 1)">السابق</a> }
+            <span class="muted small">صفحة @Model.PageNumber من @Model.Pages (@Model.Total إجراء)</span>
+            @if (Model.PageNumber < Model.Pages) { <a class="btn btn-sm" href="@PageLink(Model.PageNumber + 1)">التالي</a> }
+        </nav>
+    }
+</div>

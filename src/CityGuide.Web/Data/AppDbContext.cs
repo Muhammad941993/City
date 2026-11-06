@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
     public DbSet<Suggestion> Suggestions => Set<Suggestion>();
+    public DbSet<AdminLogEntry> AdminLog => Set<AdminLogEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -26,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<FeatureSetting>().HasKey(f => f.Key);
         b.Entity<SiteSetting>().HasKey(s => s.Key);
         b.Entity<Suggestion>().HasIndex(s => new { s.IsPublic, s.Votes });
+        b.Entity<AdminLogEntry>().HasIndex(l => l.At);
 
         b.Entity<Category>(e =>
         {

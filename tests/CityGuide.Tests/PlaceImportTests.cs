@@ -25,7 +25,7 @@ public class PlaceImportTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         Seeder.SeedTaxonomyAsync(_db).GetAwaiter().GetResult();
         _import = new PlaceImport(_db, new CityClock(Options.Create(new SiteOptions())),
-            new ImageStore(Options.Create(new ImageOptions { UploadPath = Path.GetTempPath() }), new Env()));
+            new ImageStore(Options.Create(new ImageOptions { UploadPath = Path.GetTempPath() }), new Env()), TestLog.Create(_db));
 
         var parent = _db.Categories.Include(c => c.Children).First(c => c.ParentId == null && c.Children.Count > 0);
         _cat = parent.Name;

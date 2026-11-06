@@ -124,12 +124,19 @@
         {
             <div class="queue-item">
                 <div>
-                    @if (r.Place is not null) { <a href="/admin/places/edit/@r.PlaceId"><b>@r.Place.Name</b></a> }
+                    @if (r.IsRemovalRequest) { <span class="badge badge-closed">طلب حذف رقم</span> }
+                    @if (r.Place is not null) { <a href="/admin/places/edit/@r.PlaceId"><b>@r.Place.Name</b></a> <span class="muted small ltr">@Phone.Display(r.Place.Phone)</span> }
                     else if (r.Property is not null) { <a href="/admin/properties/edit/@r.PropertyId"><b>@r.Property.Title</b></a> }
                     <span class="muted small">· @Fmt.Ago(r.CreatedAt, Clock.UtcNow)</span>
-                    <div>@r.Message</div>
+                    <div>@r.DisplayMessage</div>
                 </div>
-                <form method="post" asp-page-handler="ResolveReport" asp-route-id="@r.Id"><button class="btn btn-sm">تم الحل</button></form>
+                <div class="inline-form">
+                    @if (r.IsRemovalRequest && r.Place is not null)
+                    {
+                        <form method="post" asp-page-handler="HidePlace" asp-route-id="@r.Id" data-confirm="تخفي المكان ده من الموقع وتقفل الطلب؟"><button class="btn btn-danger btn-sm">إخفاء المكان وإغلاق الطلب</button></form>
+                    }
+                    <form method="post" asp-page-handler="ResolveReport" asp-route-id="@r.Id"><button class="btn btn-sm">تم الحل</button></form>
+                </div>
             </div>
         }
     </section>

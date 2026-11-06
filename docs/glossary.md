@@ -4,6 +4,10 @@ Terms used in this project, explained simply. Alphabetical.
 
 ---
 
+### Audit log (admin action log)
+**What it is:** A permanent record of who did what and when, kept separate from the data that was changed so it survives deletions.
+**In this project:** The `AdminLog` table, written by `Services/AdminLog.cs` and shown at `/admin/log` (decision 023).
+
 ### BOM (byte order mark)
 **What it is:** An invisible 3-byte marker at the start of a UTF-8 text file. Excel writes one when you save «CSV UTF-8» and needs one to show Arabic correctly when opening a file.
 **In this project:** The import ignores it when reading; the downloadable template includes it (decision 016).
