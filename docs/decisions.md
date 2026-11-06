@@ -264,3 +264,21 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** `/healthz` proves the app and database answer, not that every page works. The photo-folder backup is a full archive each night (fine for a city directory, wasteful if photos grow to many GB). A backup left on the same disk does not survive a lost server; the docs say so and offer `COPY_TO`.
 - **Revisit if:** Photos get large (switch to incremental sync) or more checks are wanted (disk space, queue lengths): add a second, authenticated endpoint rather than widening this one.
 - **Learn more:** `Services/Health.cs`, `deploy/backup.sh`, `deploy/cityguide-backup.*`, `tests/CityGuide.Tests/HealthTests.cs`, `docs/SECURITY.md` ("Monitoring and backups"). Glossary: Health check, pg_dump, systemd timer, Uptime monitor.
+
+---
+
+## 021 – SEO basics and home-screen install (canonical, noindex rules, JSON-LD, manifest)
+- **Date:** 2026-11-06
+- **Status:** Accepted
+- **Context:** Google should list place pages properly, shared links should look good on WhatsApp/Facebook, and visitors should be able to add the site to their phone's home screen.
+- **Options considered:** For duplicates: noindex vs canonical-to-parent for district-filtered lists. For the manifest: a static file vs generated. For the share image: with the city name drawn on it vs logo only.
+- **Decision:**
+  1. **Canonical link** on every indexable page: its own address minus tracking parameters (`utm_*`, `fbclid`, `gclid`...); other parameters like `?purpose=Rent` are kept because the sitemap lists them. Category pages set it themselves (`?sub=` and `?p=` only).
+  2. **District-filtered category pages are `noindex`** and, like every noindex page, carry **no canonical** (the two signals would contradict). Sub-category pages stay indexable.
+  3. **JSON-LD** `LocalBusiness` on place pages (name, phone in `+20` form, address, area, hours, map, photo) and `WebSite` on the home page. The JSON encoder escapes `<`, `>` and `&`, so a place name cannot close the script tag, and a test proves it. The tag is written as raw HTML because Razor's script tag helper otherwise turns the `+` in the type into `&#x2B;`. The CSP needs no change (it is data), but the inline-script test now allows `type="application/ld+json"`.
+  4. **Manifest generated** at `/site.webmanifest` from the city name (static icons 192/512, a maskable 512, an Apple 180, an SVG favicon), all drawn from the existing pin logo with SkiaSharp. The generator is kept in `tools/icongen`.
+  5. **Default share image** (1200x630, logo only) is used when a place has no photo. It has no text: SkiaSharp cannot shape Arabic without another library, and unshaped Arabic looks broken.
+- **Why:** Canonical fixes the biggest duplicate source (WhatsApp links with tracking parameters). noindex is simpler and safer than canonicalizing filtered lists to a parent whose content differs. A generated manifest avoids a stale name after the admin renames the city.
+- **Trade-offs:** The share image says nothing in words. Short numbers (123, 122) are kept as-is in JSON-LD and are not valid international numbers; search engines tolerate it. Opening hours cover all days except the weekly day off (the data has no per-day hours).
+- **Revisit if:** Rich Results Test shows warnings (adjust fields), or you want a per-city share image with text (add a shaping library such as SkiaSharp.HarfBuzz).
+- **Learn more:** `Services/Seo.cs`, `Pages/Shared/_Layout.cshtml`, `Pages/Directory/Category.cshtml`, `tools/icongen`, `tests/CityGuide.Tests/SeoTests.cs`. Glossary: Canonical URL, JSON-LD, noindex, Web app manifest.

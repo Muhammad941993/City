@@ -7,9 +7,16 @@
             ? $"{site.SiteName}: أرقام المحلات والخدمات والطوارئ، وعقارات للبيع والإيجار من المالك مباشرة."
             : $"{site.SiteName}: أرقام المحلات والخدمات والطوارئ في مكان واحد.");
     var nav = ViewData["Nav"] as string;
-    var baseUrl = string.IsNullOrEmpty(site.BaseUrl) ? $"{Context.Request.Scheme}://{Context.Request.Host}" : site.BaseUrl.TrimEnd('/');
-    var url = baseUrl + Context.Request.Path + Context.Request.QueryString;
-    var ogImage = ViewData["OgImage"] as string;
+    var baseUrl = Seo.BaseUrl(site, Context.Request);
+    var noIndex = ViewData["NoIndex"] is true;
+    // A page can set its own canonical path+query (ViewData["Canonical"]); otherwise it is the current address
+    // minus tracking parameters. Pages that are noindex get no canonical (the two signals would contradict).
+    var url = ViewData["Canonical"] is string canonicalPath
+        ? baseUrl + canonicalPath
+        : Seo.Canonical(baseUrl, Context.Request.Path, Context.Request.Query);
+    // Pages without their own photo share the default image (1200x630) on WhatsApp and Facebook.
+    var ogImage = ViewData["OgImage"] as string ?? "/img/share.png";
+    var jsonLd = ViewData["JsonLd"] as string;
     string? Current(string key) => nav == key ? "page" : null;
     // One list drives the top menu (desktop) and the bottom bar (phone). Add a feature's page here and it shows in both.
     // Order matters: put new items before "suggestions", which stays last.
@@ -35,26 +42,42 @@
     <title>@fullTitle</title>
     <meta name="description" content="@description">
     <meta name="theme-color" content="#0B7A83">
-    @if (ViewData["NoIndex"] is true)
+    @if (noIndex)
     {
         <meta name="robots" content="noindex">
     }
+    else
+    {
+        <link rel="canonical" href="@url">
+    }
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
     <meta property="og:site_name" content="@site.SiteName">
     <meta property="og:title" content="@(title ?? site.SiteName)">
     <meta property="og:description" content="@description">
     <meta property="og:url" content="@url">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ar_EG">
-    @if (ogImage is not null)
+    <meta property="og:image" content="@(baseUrl + ogImage)">
+    @if (ogImage == "/img/share.png")
     {
-        <meta property="og:image" content="@(baseUrl + ogImage)">
-        <meta name="twitter:card" content="summary_large_image">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
     }
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
     <script>document.documentElement.classList.add('js')</script>
+    @* Structured data is data, not code: the Content-Security-Policy does not block it and needs no change. *@
+    @if (jsonLd is not null)
+    {
+        @* Written as raw HTML: Razor's script tag helper would turn the "+" in the type into an HTML entity (valid, but tools expect the literal text). jsonLd is built by Seo, whose JSON encoder escapes < > &. *@
+        @Html.Raw("<script type=\"application/ld+json\">" + jsonLd + "</script>")
+    }
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@ViewData["BodyClass"]">

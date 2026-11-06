@@ -12,6 +12,7 @@
     ViewData["Nav"] = "directory";
     ViewData["BodyClass"] = "has-contact-bar";
     if (images.Count > 0) ViewData["OgImage"] = ImageStore.Url(images[0].FileName);
+    ViewData["JsonLd"] = Seo.PlaceJsonLd(p, Seo.BaseUrl(SiteOpt.Value, Request), p.Area?.Name, images.Count > 0 ? ImageStore.Url(images[0].FileName) : null);
 }
 <div class="page narrow" style="margin:0 auto">
     <div class="row">

@@ -6,6 +6,14 @@
     ViewData["Title"] = subName is null ? c.Name : $"{subName} — {c.Name}";
     ViewData["Description"] = $"أرقام {subName ?? c.Name} في {SiteOpt.Value.CityName} مع زر اتصال وواتساب ومواعيد العمل.";
     ViewData["Nav"] = "directory";
+    // Sub-category pages stay indexable (each has its own canonical address). District-filtered lists are thin
+    // duplicates of those, so they are noindex and stay out of the way.
+    if (Model.Area is not null) ViewData["NoIndex"] = true;
+    var canonicalQuery = new List<string>();
+    if (Model.Sub is not null && c.Children.Any(s => s.Id == Model.Sub)) canonicalQuery.Add($"sub={Model.Sub}");
+    var shownPage = Math.Clamp(Model.PageNumber, 1, Model.Pages); // out-of-range pages show a real page
+    if (shownPage > 1) canonicalQuery.Add($"p={shownPage}");
+    ViewData["Canonical"] = $"/directory/{c.Slug}" + (canonicalQuery.Count > 0 ? "?" + string.Join("&", canonicalQuery) : "");
     string Link(int? sub, int? area, int? page = null)
     {
         var q = new List<string>();

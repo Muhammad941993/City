@@ -2,6 +2,7 @@
 @model IndexModel
 @{
     ViewData["Nav"] = "home";
+    ViewData["JsonLd"] = Seo.WebSiteJsonLd(SiteOpt.Value.SiteName, Seo.BaseUrl(SiteOpt.Value, Request));
 }
 <div class="page">
     <h1 class="sr-only">@SiteOpt.Value.SiteName</h1>

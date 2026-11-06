@@ -231,8 +231,12 @@ public class SecurityTests
             var text = File.ReadAllText(file);
             Assert.False(handler.IsMatch(text), $"{file} has an inline event handler (use a data-* attribute handled in site.js).");
             foreach (Match m in inlineScript.Matches(text))
+            {
+                // Structured data (JSON-LD) is data, not executable script: the browser never runs it.
+                if (Regex.IsMatch(m.Value, @"^<script\s+type\s*=\s*\\?""application/ld\+json\\?""\s*>", RegexOptions.IgnoreCase)) continue;
                 Assert.True(Hash(m.Groups[1].Value) == SecurityHeadersMiddleware.InlineScriptHash,
                     $"{file} has an inline script that the Content-Security-Policy does not allow.");
+            }
         }
     }
 

@@ -154,6 +154,27 @@ app.UseAuthorization();
 
 app.MapRazorPages();
 
+// "Add to home screen" data. Generated (not a static file) so the name follows the city name set in /admin/settings.
+app.MapGet("/site.webmanifest", (IOptions<SiteOptions> site) => Results.Json(new
+{
+    name = site.Value.SiteName,
+    short_name = site.Value.SiteName,
+    description = "أرقام المحلات والخدمات والطوارئ في مكان واحد",
+    lang = "ar",
+    dir = "rtl",
+    start_url = "/",
+    scope = "/",
+    display = "standalone",
+    theme_color = "#0B7A83",
+    background_color = "#F0F2F5",
+    icons = new object[]
+    {
+        new { src = "/img/icon-192.png", sizes = "192x192", type = "image/png", purpose = "any" },
+        new { src = "/img/icon-512.png", sizes = "512x512", type = "image/png", purpose = "any" },
+        new { src = "/img/icon-maskable-512.png", sizes = "512x512", type = "image/png", purpose = "maskable" },
+    },
+}, contentType: "application/manifest+json"));
+
 // Uptime monitors call this every few minutes (see docs/SECURITY.md, "Monitoring").
 app.MapMethods(HealthEndpoint.Path, ["GET", "HEAD"], HealthEndpoint.HandleAsync);
 
