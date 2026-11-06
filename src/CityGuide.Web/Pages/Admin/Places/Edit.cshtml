@@ -19,11 +19,14 @@
             <h1>@ViewData["Title"]</h1>
             <div asp-validation-summary="ModelOnly"></div>
             <partial name="_PlaceFields" model="Model.Form" />
+            @if (Flags.IsEnabled(Features.Images))
+            {
             <label class="field">إضافة صور
                 <input class="input" type="file" name="images" accept="image/*" multiple data-preview="admin-thumbs">
                 @foreach (var e in ViewData.ModelState["images"]?.Errors ?? []) { <span class="error">@e.ErrorMessage</span> }
             </label>
             <div class="thumbs" id="admin-thumbs"></div>
+            }
             <button class="btn btn-primary" type="submit">حفظ</button>
         </form>
 
@@ -48,7 +51,7 @@
                         <form method="post" asp-page-handler="ToggleVerified" asp-route-id="@p.Id"><button class="btn btn-block">@(p.IsVerified ? "شيل علامة موثّق" : "علامة موثّق")</button></form>
                     }
                 </section>
-                @if (p.Images.Count > 0)
+                @if (Flags.IsEnabled(Features.Images) && p.Images.Count > 0)
                 {
                     <section class="card pad stack">
                         <h2>الصور (@p.Images.Count)</h2>
@@ -64,7 +67,7 @@
                         </div>
                     </section>
                 }
-                <form method="post" asp-page-handler="Delete" asp-route-id="@p.Id" onsubmit="return confirm('حذف المكان نهائياً؟')">
+                <form method="post" asp-page-handler="Delete" asp-route-id="@p.Id" data-confirm="حذف المكان نهائياً؟">
                     <button class="btn btn-danger btn-block">حذف نهائياً</button>
                 </form>
             </aside>

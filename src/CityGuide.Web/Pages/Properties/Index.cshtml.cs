@@ -20,7 +20,8 @@ public class IndexModel(AppDbContext db, CityClock clock) : PageModel
     [BindProperty(SupportsGet = true)] public int? MaxSize { get; set; }
     [BindProperty(SupportsGet = true)] public AdvertiserType? Advertiser { get; set; }
     [BindProperty(SupportsGet = true)] public PropertySort Sort { get; set; }
-    [BindProperty(SupportsGet = true, Name = "page")] public int PageNumber { get; set; } = 1;
+    // "page" is reserved by Razor Pages (it holds the page path), so the page number travels as ?p=.
+    [BindProperty(SupportsGet = true, Name = "p")] public int PageNumber { get; set; } = 1;
 
     public List<Property> Results { get; private set; } = new();
     public List<Area> Areas { get; private set; } = new();
@@ -55,7 +56,7 @@ public class IndexModel(AppDbContext db, CityClock clock) : PageModel
     public string Link(params (string Key, object? Value)[] changes)
     {
         var dict = Request.Query.ToDictionary(kv => kv.Key, kv => (string?)kv.Value.ToString(), StringComparer.OrdinalIgnoreCase);
-        dict.Remove("page");
+        dict.Remove("p");
         foreach (var (k, v) in changes)
             dict[k] = v?.ToString();
         var parts = dict.Where(kv => !string.IsNullOrEmpty(kv.Value))

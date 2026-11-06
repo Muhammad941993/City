@@ -1,0 +1,49 @@
+@page "/admin/settings"
+@model CityGuide.Web.Pages.Admin.SettingsModel
+@{
+    ViewData["Title"] = "الإعدادات";
+    ViewData["AdminNav"] = "settings";
+}
+<div class="page">
+    <partial name="_AdminNav" />
+    @if (Model.Flash is not null) { <div class="notice notice-ok" role="status">@Model.Flash</div> }
+    @if (Model.Error is not null) { <div class="notice notice-err" role="alert">@Model.Error</div> }
+
+    <section class="card pad stack">
+        <h2>اسم المدينة</h2>
+        <p class="muted small">بيظهر في عنوان الموقع وفي كل الصفحات («دليل …»). التغيير بيشتغل فورًا.</p>
+        <form method="post" asp-page-handler="City" class="inline-form">
+            <label class="sr-only" for="cityName">اسم المدينة</label>
+            <input class="input" id="cityName" name="cityName" value="@Model.CityName" maxlength="@Model.CityNameMaxLength" required style="flex:1 1 220px">
+            <button class="btn btn-primary btn-sm">حفظ</button>
+        </form>
+    </section>
+
+    <section class="card pad stack">
+        <h2>رقم واتساب الموقع</h2>
+        <p class="muted small">بيظهر في صفحة «تواصل معنا». سيبه فاضي لو مش عايز تعرض وسيلة تواصل (القسم بيختفي).</p>
+        <form method="post" asp-page-handler="WhatsApp" class="inline-form">
+            <label class="sr-only" for="whatsApp">رقم واتساب</label>
+            <input class="input ltr" id="whatsApp" name="whatsApp" type="tel" inputmode="tel" value="@Model.WhatsApp" placeholder="01012345678" style="flex:1 1 220px">
+            <button class="btn btn-primary btn-sm">حفظ</button>
+        </form>
+    </section>
+
+    <section class="card pad stack">
+        <h2>مميزات الموقع</h2>
+        <p class="muted small">أي ميزة موقوفة بتختفي من الموقع كله وصفحاتها بترجع «غير موجودة». التغيير بيشتغل فورًا.</p>
+        @foreach (var f in Features.All)
+        {
+            var on = Model.IsOn(f.Key);
+            <form method="post" class="inline-form" style="border-top:1px solid var(--line); padding-top:12px">
+                <input type="hidden" name="key" value="@f.Key">
+                <input type="hidden" name="enabled" value="@(on ? "false" : "true")">
+                <div style="flex:1 1 260px">
+                    <b>@f.Title</b> <span class="badge @(on ? "badge-owner" : "badge-broker")">@(on ? "شغّالة" : "موقوفة")</span>
+                    <div class="muted small">@f.Description</div>
+                </div>
+                <button class="btn @(on ? "btn-danger" : "btn-primary") btn-sm">@(on ? "إيقاف" : "تشغيل")</button>
+            </form>
+        }
+    </section>
+</div>

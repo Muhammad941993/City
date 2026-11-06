@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using CityGuide.Web.Data;
 using CityGuide.Web.Domain;
+using CityGuide.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace CityGuide.Web.Pages.Admin;
 /// <summary>Manage directory categories and the districts used in every filter.</summary>
 public partial class TaxonomyModel(AppDbContext db) : PageModel
 {
-    public static readonly string[] IconKeys = ["health", "tools", "food", "school", "cart", "gov", "bus", "siren", "store", "building", "phone"];
+    public static readonly string[] IconKeys = Icons.Choices.Select(c => c.Key).ToArray();
 
     public List<Category> Categories { get; private set; } = new();
     public List<Area> Areas { get; private set; } = new();

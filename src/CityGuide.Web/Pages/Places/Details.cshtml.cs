@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CityGuide.Web.Pages.Places;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Submit)]
 public class DetailsModel(AppDbContext db, Turnstile captcha) : PageModel
 {
     public Place? Place { get; private set; }

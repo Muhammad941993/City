@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CityGuide.Web.Pages.Properties;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Submit)]
 public class DetailsModel(AppDbContext db, CityClock clock, Turnstile captcha) : PageModel
 {
     public Property? Property { get; private set; }

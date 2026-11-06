@@ -6,15 +6,16 @@
     ViewData["Title"] = subName is null ? c.Name : $"{subName} — {c.Name}";
     ViewData["Description"] = $"أرقام {subName ?? c.Name} في {SiteOpt.Value.CityName} مع زر اتصال وواتساب ومواعيد العمل.";
     ViewData["Nav"] = "directory";
-    string Link(int? sub, int? area)
+    string Link(int? sub, int? area, int? page = null)
     {
         var q = new List<string>();
         if (sub is not null) q.Add($"sub={sub}");
         if (area is not null) q.Add($"area={area}");
+        if (page is > 1) q.Add($"p={page}");
         return $"/directory/{c.Slug}" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
     }
 }
-<div class="page">
+<div class="page list-page">
     <div class="row">
         <a class="icon-btn" href="/directory" aria-label="رجوع لكل التصنيفات">@Icons.Svg("back", 22, 2.4)</a>
         <h1>@c.Name</h1>
@@ -34,7 +35,7 @@
         <form method="get" class="inline-form">
             @if (Model.Sub is not null) { <input type="hidden" name="sub" value="@Model.Sub"> }
             <label class="sr-only" for="area">المنطقة</label>
-            <select id="area" name="area" class="input input-round" onchange="this.form.submit()">
+            <select id="area" name="area" class="input input-round" data-autosubmit>
                 <option value="">كل المناطق</option>
                 @foreach (var a in Model.Areas)
                 {
@@ -60,5 +61,13 @@
                 <partial name="_PlaceCard" model="p" />
             }
         </div>
+        @if (Model.Pages > 1)
+        {
+            <nav class="pager" aria-label="الصفحات">
+                @if (Model.PageNumber > 1) { <a class="btn" href="@Link(Model.Sub, Model.Area, Model.PageNumber - 1)">السابق</a> }
+                <span class="btn btn-ghost" aria-current="page">@Model.PageNumber / @Model.Pages</span>
+                @if (Model.PageNumber < Model.Pages) { <a class="btn" href="@Link(Model.Sub, Model.Area, Model.PageNumber + 1)">التالي</a> }
+            </nav>
+        }
     }
 </div>

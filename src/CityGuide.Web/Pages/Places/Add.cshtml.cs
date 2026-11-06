@@ -8,7 +8,9 @@ using Microsoft.EntityFrameworkCore;
 namespace CityGuide.Web.Pages.Places;
 
 /// <summary>Public form: suggest a new place, or (with editOf) a correction to an existing one.</summary>
-public class AddModel(AppDbContext db, ImageStore imageStore, Turnstile captcha) : PageModel
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Submit)]
+[RequestSizeLimit(60 * 1024 * 1024)] // photos, only used while the Images feature is on
+public class AddModel(AppDbContext db, ImageStore imageStore, Turnstile captcha, FeatureService features) : PageModel
 {
     [BindProperty] public PlaceInput Input { get; set; } = new();
     [BindProperty(SupportsGet = true)] public int? EditOf { get; set; }
@@ -33,6 +35,7 @@ public class AddModel(AppDbContext db, ImageStore imageStore, Turnstile captcha)
 
     public async Task<IActionResult> OnPostAsync(List<IFormFile>? images)
     {
+        if (!features.IsEnabled(Features.Images)) images = null;
         if (EditOf is { } id && !await db.PublicPlaces().AnyAsync(p => p.Id == id))
             return NotFound();
         await ValidateReferencesAsync();

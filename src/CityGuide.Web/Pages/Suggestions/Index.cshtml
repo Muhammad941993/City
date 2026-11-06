@@ -1,0 +1,52 @@
+@page "/suggestions"
+@model CityGuide.Web.Pages.Suggestions.IndexModel
+@{
+    ViewData["Title"] = "اقترح ميزة جديدة";
+    ViewData["Nav"] = "suggestions";
+    ViewData["Description"] = $"قولنا إيه الميزة اللي نضيفها في {SiteOpt.Value.SiteName}، وصوّت على اقتراحات الناس.";
+    var max = Model.Options.Count == 0 ? 0 : Model.Options.Max(o => o.Votes);
+}
+<div class="page narrow" style="margin:0 auto">
+    <section class="card pad stack">
+        <h1>إيه الميزة اللي نضيفها بعد كده؟</h1>
+        <p class="muted">اختار اللي نفسك فيه (ممكن أكتر من واحد)، أو اقترح فكرة جديدة. اضغط تاني على اختيارك لو عايز تلغيه.</p>
+
+        @if (Model.Sent) { <div class="notice notice-ok" role="status">وصلنا اقتراحك وهيتراجع قبل ما يظهر للناس. شكرًا!</div> }
+
+        @if (Model.Options.Count == 0)
+        {
+            <div class="empty">لسه مفيش اقتراحات منشورة. كن أول واحد يقترح!</div>
+        }
+        else
+        {
+            <div class="poll" role="list">
+                @foreach (var o in Model.Options)
+                {
+                    var picked = Model.Voted.Contains(o.Id);
+                    var pct = Model.TotalVotes == 0 ? 0 : (int)Math.Round(o.Votes * 100.0 / Model.TotalVotes);
+                    var bar = max == 0 ? 0 : (int)Math.Round(o.Votes * 100.0 / max);
+                    <form method="post" asp-page-handler="Vote" asp-route-id="@o.Id" id="opt-@o.Id" role="listitem">
+                        <button class="poll-opt" type="submit" aria-pressed="@(picked ? "true" : "false")">
+                            <span class="poll-bar" style="width:@bar%"></span>
+                            <span class="poll-check">@if (picked) { @Icons.Svg("check", 18, 3) }</span>
+                            <span class="poll-text">@o.Text</span>
+                            <span class="poll-count">@o.Votes<small> · @pct%</small></span>
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+
+        <details class="poll-add" open="@(Model.Error is not null)">
+            <summary>@Icons.Svg("plus", 20, 2.4) أضف اقتراحك</summary>
+            <form method="post" asp-page-handler="Add" class="stack" style="margin-top:12px">
+                <label class="field">اقتراحك <span class="hint">(لحد @Suggestion.MaxLength حرف) — بيتراجع قبل ما يظهر للناس</span>
+                    <textarea class="input" name="text" rows="3" maxlength="@Suggestion.MaxLength" required>@Model.Text</textarea>
+                </label>
+                @if (Model.Error is not null) { <span class="error" role="alert">@Model.Error</span> }
+                <partial name="_Turnstile" />
+                <button class="btn btn-primary btn-block" type="submit">إرسال</button>
+            </form>
+        </details>
+    </section>
+</div>

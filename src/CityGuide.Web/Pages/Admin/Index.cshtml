@@ -12,11 +12,14 @@
 
     <div class="stat-grid">
         <div class="card stat"><div class="n">@(Model.PendingProperties.Count + Model.PendingPlaces.Count)</div><div class="muted">مستني مراجعة</div></div>
-        <div class="card stat"><div class="n">@Model.PublishedProperties</div><div class="muted">عقار منشور</div></div>
+        @if (Flags.IsEnabled(Features.Properties)) { <div class="card stat"><div class="n">@Model.PublishedProperties</div><div class="muted">عقار منشور</div></div> }
         <div class="card stat"><div class="n">@Model.PublishedPlaces</div><div class="muted">مكان في الدليل</div></div>
-        <div class="card stat"><div class="n">@Model.ClosedThisMonth</div><div class="muted">اتباع/اتأجر آخر 30 يوم</div></div>
+        <a class="card stat" href="/admin/suggestions" style="text-decoration:none; color:inherit"><div class="n">@Model.NewSuggestions</div><div class="muted">اقتراح جديد من الزوار</div></a>
+        @if (Flags.IsEnabled(Features.Properties)) { <div class="card stat"><div class="n">@Model.ClosedThisMonth</div><div class="muted">اتباع/اتأجر آخر 30 يوم</div></div> }
     </div>
 
+    @if (Flags.IsEnabled(Features.Properties))
+    {
     <section class="card" aria-labelledby="q-props">
         <div class="pad"><h2 id="q-props">عقارات مستنية مراجعة (@Model.PendingProperties.Count)</h2></div>
         @if (Model.PendingProperties.Count == 0) { <div class="empty">مفيش حاجة.</div> }
@@ -48,6 +51,7 @@
             </div>
         }
     </section>
+    }
 
     <section class="card" aria-labelledby="q-places">
         <div class="pad"><h2 id="q-places">محلات وتعديلات مستنية مراجعة (@Model.PendingPlaces.Count)</h2></div>
@@ -89,6 +93,8 @@
         }
     </section>
 
+    @if (Flags.IsEnabled(Features.Properties))
+    {
     <section class="card" aria-labelledby="q-exp">
         <div class="pad stack" style="gap:4px">
             <h2 id="q-exp">إعلانات هتخلص خلال 3 أيام (@Model.Expiring.Count)</h2>
@@ -109,6 +115,7 @@
             </div>
         }
     </section>
+    }
 
     <section class="card" aria-labelledby="q-rep">
         <div class="pad"><h2 id="q-rep">بلاغات الزوار (@Model.Reports.Count)</h2></div>

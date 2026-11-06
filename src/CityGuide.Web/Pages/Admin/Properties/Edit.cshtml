@@ -74,7 +74,7 @@
                     </section>
                 }
 
-                <form method="post" asp-page-handler="Delete" asp-route-id="@p.Id" onsubmit="return confirm('حذف الإعلان نهائياً؟')">
+                <form method="post" asp-page-handler="Delete" asp-route-id="@p.Id" data-confirm="حذف الإعلان نهائياً؟">
                     <button class="btn btn-danger btn-block">حذف الإعلان نهائياً</button>
                 </form>
             </aside>

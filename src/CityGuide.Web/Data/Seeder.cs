@@ -1,4 +1,5 @@
 using CityGuide.Web.Domain;
+using CityGuide.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,8 @@ public static class Seeder
             await db.Database.MigrateAsync();
 
         await SeedTaxonomyAsync(db);
+        await services.GetRequiredService<FeatureService>().LoadAsync();
+        await services.GetRequiredService<SiteSettingsService>().LoadAsync();
         await SeedAdminAsync(scope.ServiceProvider, config, logger);
     }
 

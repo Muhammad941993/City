@@ -132,4 +132,44 @@
     });
     show(current);
   });
+
+  // "More" menus (<details class="more">): close when tapping elsewhere or pressing Escape.
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.more[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.querySelectorAll("details.more[open]").forEach(function (d) { d.removeAttribute("open"); });
+  });
+
+  // Chip rows scroll sideways; make sure the selected chip is visible instead of cut off at the edge.
+  // Runs again once web fonts have loaded, because they change the chips' widths.
+  function revealCurrentChips() {
+    document.querySelectorAll('.chips [aria-current="true"]').forEach(function (chip) {
+      var row = chip.closest(".chips");
+      var rowBox = row.getBoundingClientRect(), box = chip.getBoundingClientRect();
+      if (box.left < rowBox.left || box.right > rowBox.right)
+        chip.scrollIntoView({ inline: "center", block: "nearest" });
+    });
+  }
+  revealCurrentChips();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(revealCurrentChips);
+
+  // Behaviours that used to be inline onclick/onchange attributes. The Content-Security-Policy forbids inline
+  // handlers, so pages mark elements with data-* attributes and this file does the work.
+  // data-confirm="text" on a <form> or <button>: ask before submitting.
+  document.addEventListener("submit", function (e) {
+    var msg = e.target.dataset && e.target.dataset.confirm;
+    if (msg && !window.confirm(msg)) e.preventDefault();
+  }, true);
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-confirm], input[data-confirm]");
+    if (btn && !window.confirm(btn.dataset.confirm)) e.preventDefault();
+  });
+  // data-autosubmit on a <select>: submit its form when the value changes.
+  document.addEventListener("change", function (e) {
+    if (e.target.matches("[data-autosubmit]") && e.target.form) e.target.form.submit();
+    // data-select-all on a checkbox: tick/untick every .row-check on the page.
+    if (e.target.matches("[data-select-all]"))
+      document.querySelectorAll(".row-check").forEach(function (c) { c.checked = e.target.checked; });
+  });
 })();

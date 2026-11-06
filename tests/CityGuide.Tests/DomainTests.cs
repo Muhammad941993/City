@@ -179,3 +179,14 @@ public class FmtTests
         Assert.Equal("أرض للإيجار · 400 متر", new Property { Type = PropertyType.Land, Purpose = ListingPurpose.Rent, Size = 400 }.Title);
     }
 }
+
+public class FeatureTests
+{
+    [Theory]
+    [InlineData("/Properties/Index", Features.Properties)]
+    [InlineData("/Admin/Properties/Edit", Features.Properties)]
+    [InlineData("/Directory/Index", null)]
+    [InlineData("/Admin/Taxonomy", null)]
+    public void Pages_map_to_their_feature(string path, string? key) =>
+        Assert.Equal(key, FeatureService.KeyForPage(path));
+}

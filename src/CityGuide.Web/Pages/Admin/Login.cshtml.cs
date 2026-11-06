@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace CityGuide.Web.Pages.Admin;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(CityGuide.Web.Services.RateLimits.Login)]
 public class LoginModel(SignInManager<IdentityUser> signIn) : PageModel
 {
     public string? Email { get; private set; }

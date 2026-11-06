@@ -18,11 +18,14 @@
         <div asp-validation-summary="ModelOnly"></div>
         <input type="hidden" asp-for="EditOf">
         <partial name="_PlaceFields" model="Model.Form" />
+        @if (Flags.IsEnabled(Features.Images))
+        {
         <label class="field">صور <span class="hint">(اختياري — لحد 5 صور)</span>
             <input class="input" type="file" name="images" accept="image/*" multiple data-preview="place-thumbs">
             <span class="error">@Model.ImageError</span>
         </label>
         <div class="thumbs" id="place-thumbs"></div>
+        }
         <partial name="_Turnstile" />
         <button class="btn btn-primary btn-block" type="submit">ابعت للمراجعة</button>
     </form>

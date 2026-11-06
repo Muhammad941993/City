@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CityGuide.Web.Pages.Directory;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Directory)]
 public class IndexModel(AppDbContext db) : PageModel
 {
     public List<Category> Categories { get; private set; } = new();

@@ -14,12 +14,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<PropertyImage> PropertyImages => Set<PropertyImage>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<FeatureSetting> FeatureSettings => Set<FeatureSetting>();
+    public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
+    public DbSet<Suggestion> Suggestions => Set<Suggestion>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
 
         b.Entity<Area>().HasIndex(a => a.Name).IsUnique();
+        b.Entity<FeatureSetting>().HasKey(f => f.Key);
+        b.Entity<SiteSetting>().HasKey(s => s.Key);
+        b.Entity<Suggestion>().HasIndex(s => new { s.IsPublic, s.Votes });
 
         b.Entity<Category>(e =>
         {

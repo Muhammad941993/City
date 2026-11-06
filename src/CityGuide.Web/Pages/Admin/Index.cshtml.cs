@@ -19,6 +19,7 @@ public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock)
     public int PublishedProperties { get; private set; }
     public int PublishedPlaces { get; private set; }
     public int ClosedThisMonth { get; private set; }
+    public int NewSuggestions { get; private set; }
     public List<(string Name, int Count)> TopCategories { get; private set; } = new();
 
     [TempData] public string? Flash { get; set; }
@@ -46,6 +47,7 @@ public class IndexModel(AppDbContext db, Moderation moderation, CityClock clock)
 
         PublishedProperties = await db.Properties.WherePubliclyVisible(now).CountAsync(p => p.Status == ListingStatus.Published);
         PublishedPlaces = await db.Places.CountAsync(p => p.Status == ListingStatus.Published && p.EditOfPlaceId == null);
+        NewSuggestions = await db.Suggestions.CountAsync(s => !s.IsPublic);
         var monthAgo = now.AddDays(-30);
         ClosedThisMonth = await db.Properties.CountAsync(p => p.Status == ListingStatus.Closed && p.ClosedAt > monthAgo);
 

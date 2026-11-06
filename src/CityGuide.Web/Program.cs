@@ -15,8 +15,13 @@ builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site")
 builder.Services.Configure<ImageOptions>(builder.Configuration.GetSection("Images"));
 builder.Services.Configure<TurnstileOptions>(builder.Configuration.GetSection("Turnstile"));
 
+// Development-only: run without PostgreSQL (data is lost on restart). Enable with Database:InMemory=true.
+var useInMemory = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Database:InMemory");
 builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+{
+    if (useInMemory) o.UseInMemoryDatabase(builder.Configuration["Database:InMemoryName"] ?? "cityguide-dev");
+    else o.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
+});
 
 builder.Services
     .AddIdentity<IdentityUser, IdentityRole>(o =>
@@ -24,6 +29,7 @@ builder.Services
         o.Password.RequiredLength = 10;
         o.Password.RequireNonAlphanumeric = false;
         o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         o.User.RequireUniqueEmail = true;
     })
     .AddEntityFrameworkStores<AppDbContext>();
@@ -41,7 +47,10 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/admin/login";
     o.AccessDeniedPath = "/admin/login";
     o.Cookie.Name = "cg.admin";
-    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.ExpireTimeSpan = TimeSpan.FromDays(7);
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     o.SlidingExpiration = true;
 });
 
@@ -50,13 +59,21 @@ builder.Services.AddRazorPages(o =>
     // Only the site admin has an account; visitors never log in.
     o.Conventions.AuthorizeFolder("/Admin");
     o.Conventions.AllowAnonymousToPage("/Admin/Login");
-});
+})
+// Pages of a switched-off feature (see Features) answer 404.
+.AddMvcOptions(o => o.Filters.AddService<FeaturePageFilter>());
+builder.Services.AddSingleton<FeaturePageFilter>();
 
 // Emit Arabic as-is instead of &#x...; entities (smaller, readable pages).
 builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
     o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
 
 builder.Services.AddSingleton<CityClock>();
+builder.Services.AddSingleton<FeatureService>();
+builder.Services.AddScoped<SuggestionService>();
+var rateLimits = builder.Configuration.GetSection("RateLimits").Get<RateLimitOptions>() ?? new RateLimitOptions();
+builder.Services.AddRateLimiter(o => RateLimits.Configure(o, rateLimits));
+builder.Services.AddSingleton<SiteSettingsService>();
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
 builder.Services.AddHttpClient<Turnstile>();
@@ -70,9 +87,16 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
 });
 
+// Small request bodies by default; the photo-upload pages raise their own limit with [RequestSizeLimit].
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
+if (StartupChecks.AdminPasswordProblem(app.Configuration["Admin:Password"], app.Environment.IsDevelopment()) is { } problem)
+    throw new InvalidOperationException(problem);
 
 if (!app.Environment.IsDevelopment())
 {
@@ -105,7 +129,12 @@ if (Path.IsPathRooted(imageOptions.UploadPath))
     });
 }
 
+// Static files are served above, so they are not bot-filtered or rate limited.
+if (app.Configuration.GetValue("Security:BlockBots", true))
+    app.UseMiddleware<BotFilterMiddleware>();
+
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -113,13 +142,13 @@ app.MapRazorPages();
 
 app.MapGet("/robots.txt", (IOptions<SiteOptions> site) =>
 {
-    var sb = new StringBuilder("User-agent: *\nDisallow: /admin\n");
+    var sb = new StringBuilder("User-agent: *\nDisallow: /admin\nDisallow: /search\nDisallow: /suggestions\n");
     if (site.Value.BaseUrl is { Length: > 0 } baseUrl)
         sb.Append($"Sitemap: {baseUrl.TrimEnd('/')}/sitemap.xml\n");
     return Results.Text(sb.ToString(), "text/plain");
 });
 
-app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<SiteOptions> site) =>
+app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<SiteOptions> site, FeatureService features) =>
 {
     var baseUrl = site.Value.BaseUrl?.TrimEnd('/') ?? $"{ctx.Request.Scheme}://{ctx.Request.Host}";
     var now = DateTime.UtcNow;
@@ -133,13 +162,18 @@ app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<Sit
 
     Add("/");
     Add("/directory");
-    Add("/properties");
-    Add("/properties?purpose=Rent");
+    var propertiesOn = features.IsEnabled(Features.Properties);
+    if (propertiesOn)
+    {
+        Add("/properties");
+        Add("/properties?purpose=Rent");
+    }
     foreach (var slug in await db.Categories.Where(c => c.ParentId == null).Select(c => c.Slug).ToListAsync())
         Add($"/directory/{slug}");
     foreach (var p in await db.Places.Where(p => p.Status == ListingStatus.Published && p.EditOfPlaceId == null)
                  .Select(p => new { p.Id, p.UpdatedAt }).ToListAsync())
         Add($"/places/{p.Id}", p.UpdatedAt);
+    if (propertiesOn)
     foreach (var p in await db.Properties.WherePubliclyVisible(now).Select(p => new { p.Id, p.UpdatedAt }).ToListAsync())
         Add($"/properties/{p.Id}", p.UpdatedAt);
 
@@ -148,6 +182,13 @@ app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<Sit
 });
 
 await Seeder.RunAsync(app.Services, app.Configuration, app.Logger);
+
+// Development only: Database:SeedDemo=true adds extra sections full of places for layout and pagination testing.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:SeedDemo"))
+{
+    using var demoScope = app.Services.CreateScope();
+    await DemoData.SeedAsync(demoScope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
 
 app.Run();
 

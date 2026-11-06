@@ -10,6 +10,7 @@ namespace CityGuide.Web.Pages.Properties;
 // Allow a full set of 10 large phone photos.
 [RequestSizeLimit(100 * 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = 100 * 1024 * 1024)]
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Submit)]
 public class AddModel(AppDbContext db, ImageStore imageStore, Turnstile captcha) : PageModel
 {
     [BindProperty] public PropertyInput Input { get; set; } = new();

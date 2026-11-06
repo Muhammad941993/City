@@ -1,0 +1,85 @@
+@page "/admin/suggestions"
+@model CityGuide.Web.Pages.Admin.Suggestions.IndexModel
+@inject CityClock Clock
+@{
+    ViewData["Title"] = "اقتراحات الزوار";
+    ViewData["AdminNav"] = "suggestions";
+    string TabUrl(string tab) => $"/admin/suggestions?tab={tab}&sort={Model.Sort}";
+    string SortUrl(string sort) => $"/admin/suggestions?tab={Model.Tab}&sort={sort}";
+    string PageUrl(int p) => $"/admin/suggestions?tab={Model.Tab}&sort={Model.Sort}&p={p}";
+}
+<div class="page">
+    <partial name="_AdminNav" />
+    @if (Model.Flash is not null) { <div class="notice @(Model.Flash.StartsWith("⚠") ? "notice-err" : "notice-ok")" role="status">@Model.Flash</div> }
+
+    <section class="card">
+        <div class="pad stack" style="gap:10px">
+            <h2>اقتراحات الزوار</h2>
+            <p class="muted small">الاقتراح الجديد مخفي عن الكل غير حضرتك. لما تنشره بيظهر في صفحة <a href="/suggestions">/suggestions</a> والزوار يصوتوا عليه.</p>
+            <nav class="chips" aria-label="تصفية">
+                <a class="chip" href="@TabUrl("new")" aria-current="@(Model.Tab == "new" ? "true" : null)">جديدة (@Model.NewCount)</a>
+                <a class="chip" href="@TabUrl("public")" aria-current="@(Model.Tab == "public" ? "true" : null)">منشورة (@Model.PublicCount)</a>
+                <a class="chip" href="@TabUrl("all")" aria-current="@(Model.Tab == "all" ? "true" : null)">الكل</a>
+                <span style="margin-inline-start:auto"></span>
+                <a class="chip" href="@SortUrl("new")" aria-current="@(Model.Sort == "new" ? "true" : null)">الأحدث</a>
+                <a class="chip" href="@SortUrl("votes")" aria-current="@(Model.Sort == "votes" ? "true" : null)">الأكثر تصويتًا</a>
+            </nav>
+        </div>
+
+        @if (Model.Items.Count == 0) { <div class="empty">مفيش اقتراحات هنا.</div> }
+        else
+        {
+            <form method="post" id="bulk">
+                <input type="hidden" name="tab" value="@Model.Tab">
+                <input type="hidden" name="sort" value="@Model.Sort">
+                <input type="hidden" name="p" value="@Model.P">
+                <div class="pad inline-form" style="border-top:1px solid var(--line)">
+                    <label class="inline-form" style="gap:6px"><input type="checkbox" data-select-all> تحديد الكل</label>
+                    <button class="btn btn-sm btn-primary" name="action" value="publish" asp-page-handler="Bulk">نشر المحدد</button>
+                    <button class="btn btn-sm" name="action" value="hide" asp-page-handler="Bulk">إخفاء المحدد</button>
+                    <button class="btn btn-sm btn-danger" name="action" value="delete" asp-page-handler="Bulk" data-confirm="حذف الاقتراحات المحددة نهائيًا؟">حذف المحدد</button>
+                </div>
+                @foreach (var s in Model.Items)
+                {
+                    <div class="sugg-row">
+                        <input type="checkbox" name="ids" value="@s.Id" class="row-check" aria-label="تحديد">
+                        <div class="sugg-text">
+                            <div>@s.Text</div>
+                            <div class="muted small">@Fmt.Ago(s.CreatedAt, Clock.UtcNow) · @s.Votes صوت ·
+                                <span class="badge @(s.IsPublic ? "badge-owner" : "badge-broker")">@(s.IsPublic ? "منشور" : "مخفي")</span></div>
+                        </div>
+                        <div class="inline-form">
+                            @if (s.IsPublic)
+                            {
+                                <button class="btn btn-sm" asp-page-handler="Hide" asp-route-id="@s.Id">إخفاء</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-primary" asp-page-handler="Publish" asp-route-id="@s.Id">نشر</button>
+                            }
+                            <button class="btn btn-sm btn-danger" asp-page-handler="Delete" asp-route-id="@s.Id" data-confirm="حذف الاقتراح نهائيًا؟">حذف</button>
+                        </div>
+                    </div>
+                }
+            </form>
+        }
+
+        @if (Model.Pages > 1)
+        {
+            <nav class="pad inline-form" aria-label="الصفحات" style="border-top:1px solid var(--line)">
+                @if (Model.P > 1) { <a class="btn btn-sm" href="@PageUrl(Model.P - 1)">السابق</a> }
+                <span class="muted">صفحة @Model.P من @Model.Pages</span>
+                @if (Model.P < Model.Pages) { <a class="btn btn-sm" href="@PageUrl(Model.P + 1)">التالي</a> }
+            </nav>
+        }
+
+        <form method="post" asp-page-handler="PurgeOld" class="pad inline-form" style="border-top:1px solid var(--line)"
+              data-confirm="حذف كل الاقتراحات المخفية اللي عدى عليها أكتر من 30 يوم؟">
+            <input type="hidden" name="tab" value="@Model.Tab">
+            <input type="hidden" name="sort" value="@Model.Sort">
+            <button class="btn btn-sm btn-danger">حذف المخفي الأقدم من 30 يوم</button>
+            <span class="muted small">للتنظيف لو الاقتراحات كترت. اللي اتنشر مش بيتأثر.</span>
+        </form>
+    </section>
+</div>
+

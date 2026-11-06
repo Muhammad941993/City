@@ -10,7 +10,7 @@ namespace CityGuide.Web.Pages.Admin.Places;
 /// <summary>Create (no id) or manage a directory place. Places the admin adds are published directly.</summary>
 [RequestSizeLimit(60 * 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = 60 * 1024 * 1024)]
-public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock) : PageModel
+public class EditModel(AppDbContext db, ImageStore imageStore, Moderation moderation, CityClock clock, FeatureService features) : PageModel
 {
     [BindProperty] public PlaceInput Input { get; set; } = new();
 
@@ -32,6 +32,7 @@ public class EditModel(AppDbContext db, ImageStore imageStore, Moderation modera
 
     public async Task<IActionResult> OnPostAsync(int? id, List<IFormFile>? images)
     {
+        if (!features.IsEnabled(Features.Images)) images = null;
         Place? p = null;
         if (id is not null)
         {

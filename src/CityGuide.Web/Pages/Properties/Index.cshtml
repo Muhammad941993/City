@@ -106,9 +106,9 @@
             @if (Model.Pages > 1)
             {
                 <nav class="pager" aria-label="الصفحات">
-                    @if (Model.PageNumber > 1) { <a class="btn" href="@(Model.Link(("page", Model.PageNumber - 1)))">السابق</a> }
+                    @if (Model.PageNumber > 1) { <a class="btn" href="@(Model.Link(("p", Model.PageNumber - 1)))">السابق</a> }
                     <span class="btn btn-ghost" aria-current="page">@Model.PageNumber / @Model.Pages</span>
-                    @if (Model.PageNumber < Model.Pages) { <a class="btn" href="@(Model.Link(("page", Model.PageNumber + 1)))">التالي</a> }
+                    @if (Model.PageNumber < Model.Pages) { <a class="btn" href="@(Model.Link(("p", Model.PageNumber + 1)))">التالي</a> }
                 </nav>
             }
         </section>

@@ -6,7 +6,7 @@
     var state = OpeningHours.StateAt(p, Clock.LocalNow);
     var hours = OpeningHours.Describe(p);
     var wa = Phone.WhatsAppLink(p.WhatsApp ?? p.Phone, $"السلام عليكم، وصلت لرقمكم من {SiteOpt.Value.SiteName}");
-    var images = p.Images.OrderBy(i => i.SortOrder).ToList();
+    var images = Flags.IsEnabled(Features.Images) ? p.Images.OrderBy(i => i.SortOrder).ToList() : new List<PlaceImage>();
     ViewData["Title"] = $"{p.Name} — {p.Category?.Name}";
     ViewData["Description"] = $"{p.Name}، {p.Category?.Name} في {p.Area?.Name}. رقم التليفون {p.Phone}." + (p.Description is null ? "" : " " + p.Description);
     ViewData["Nav"] = "directory";

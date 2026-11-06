@@ -18,13 +18,25 @@
                     <form method="post" asp-page-handler="UpdateCategory" asp-route-id="@c.Id" class="inline-form">
                         <span class="cat-icon" style="width:44px; height:44px; background:@Icons.Tone(c.Icon).Bg; color:@Icons.Tone(c.Icon).Fg">@Icons.Svg(c.Icon, 22)</span>
                         <input class="input" name="name" value="@c.Name" aria-label="الاسم">
-                        <select class="input" name="icon" aria-label="الأيقونة" style="flex:0 1 120px">
-                            @foreach (var k in TaxonomyModel.IconKeys) { <option value="@k" selected="@(c.Icon == k)">@k</option> }
+                        <select class="input" name="icon" aria-label="الأيقونة" style="flex:0 1 150px">
+                            @foreach (var (k, label) in Icons.Choices) { <option value="@k" selected="@(c.Icon == k)">@label</option> }
                         </select>
                         <input class="input" name="sortOrder" type="number" value="@c.SortOrder" aria-label="الترتيب" style="flex:0 1 80px">
                         <button class="btn btn-sm">حفظ</button>
                         <span class="muted small ltr">/directory/@c.Slug</span>
                     </form>
+                    @if (c.ParentId is null)
+                    {
+                        var hasChildren = Model.Categories.Any(x => x.ParentId == c.Id);
+                        @if (hasChildren || Model.UsedCategories.Contains(c.Id))
+                        {
+                            <span class="muted small">مينفعش يتحذف: @(hasChildren ? "فيه تصنيفات فرعية" : "فيه أماكن") — احذفها أو انقلها الأول.</span>
+                        }
+                        else
+                        {
+                            <form method="post" asp-page-handler="DeleteCategory" asp-route-id="@c.Id" data-confirm="حذف التصنيف «@c.Name»؟"><button class="btn btn-danger btn-sm">حذف التصنيف</button></form>
+                        }
+                    }
                     @foreach (var s in Model.Categories.Where(x => x.ParentId == c.Id))
                     {
                         <div class="inline-form" style="padding-inline-start:32px">
@@ -35,7 +47,7 @@
                             </form>
                             @if (!Model.UsedCategories.Contains(s.Id))
                             {
-                                <form method="post" asp-page-handler="DeleteCategory" asp-route-id="@s.Id"><button class="btn btn-danger btn-sm">حذف</button></form>
+                                <form method="post" asp-page-handler="DeleteCategory" asp-route-id="@s.Id" data-confirm="حذف «@s.Name»؟"><button class="btn btn-danger btn-sm">حذف</button></form>
                             }
                         </div>
                     }
@@ -47,13 +59,24 @@
                 </div>
             }
             <h3>تصنيف رئيسي جديد</h3>
-            <form method="post" asp-page-handler="AddCategory" class="inline-form">
-                <input class="input" name="name" placeholder="الاسم" aria-label="الاسم" required>
-                <input class="input ltr" name="slug" placeholder="pets" aria-label="الرابط بالإنجليزي" required pattern="[a-z0-9\-]{2,60}">
-                <select class="input" name="icon" aria-label="الأيقونة" style="flex:0 1 120px">
-                    @foreach (var k in TaxonomyModel.IconKeys) { <option value="@k">@k</option> }
-                </select>
-                <button class="btn btn-primary btn-sm">إضافة</button>
+            <form method="post" asp-page-handler="AddCategory" class="stack">
+                <div class="inline-form">
+                    <input class="input" name="name" placeholder="الاسم (مثال: حيوانات أليفة)" aria-label="الاسم" required>
+                    <input class="input ltr" name="slug" placeholder="pets" aria-label="الرابط بالإنجليزي" required pattern="[a-z0-9\-]{2,60}">
+                </div>
+                <fieldset class="icon-picker">
+                    <legend class="small muted" style="margin-bottom:6px">اختار الأيقونة</legend>
+                    @foreach (var (k, label) in Icons.Choices)
+                    {
+                        var tone = Icons.Tone(k);
+                        <label>
+                            <input type="radio" name="icon" value="@k" checked="@(k == "store")">
+                            <span class="cat-icon" style="width:40px; height:40px; background:@tone.Bg; color:@tone.Fg">@Icons.Svg(k, 22)</span>
+                            @label
+                        </label>
+                    }
+                </fieldset>
+                <div><button class="btn btn-primary btn-sm">إضافة التصنيف</button></div>
             </form>
         </section>
 
@@ -69,7 +92,7 @@
                     </form>
                     @if (!Model.UsedAreas.Contains(a.Id))
                     {
-                        <form method="post" asp-page-handler="DeleteArea" asp-route-id="@a.Id"><button class="btn btn-danger btn-sm">حذف</button></form>
+                        <form method="post" asp-page-handler="DeleteArea" asp-route-id="@a.Id" data-confirm="حذف «@a.Name»؟"><button class="btn btn-danger btn-sm">حذف</button></form>
                     }
                 </div>
             }

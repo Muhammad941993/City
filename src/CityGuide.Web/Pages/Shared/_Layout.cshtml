@@ -3,12 +3,29 @@
     var title = ViewData["Title"] as string;
     var fullTitle = string.IsNullOrEmpty(title) ? site.SiteName : $"{title} | {site.SiteName}";
     var description = ViewData["Description"] as string
-        ?? $"{site.SiteName}: أرقام المحلات والخدمات والطوارئ، وعقارات للبيع والإيجار من المالك مباشرة.";
+        ?? (Flags.IsEnabled(Features.Properties)
+            ? $"{site.SiteName}: أرقام المحلات والخدمات والطوارئ، وعقارات للبيع والإيجار من المالك مباشرة."
+            : $"{site.SiteName}: أرقام المحلات والخدمات والطوارئ في مكان واحد.");
     var nav = ViewData["Nav"] as string;
     var baseUrl = string.IsNullOrEmpty(site.BaseUrl) ? $"{Context.Request.Scheme}://{Context.Request.Host}" : site.BaseUrl.TrimEnd('/');
     var url = baseUrl + Context.Request.Path + Context.Request.QueryString;
     var ogImage = ViewData["OgImage"] as string;
     string? Current(string key) => nav == key ? "page" : null;
+    // One list drives the top menu (desktop) and the bottom bar (phone). Add a feature's page here and it shows in both.
+    // Order matters: put new items before "suggestions", which stays last.
+    var navItems = new List<(string Key, string Href, string Top, string Bottom, string Icon, bool On)>
+    {
+        ("home", "/", "الرئيسية", "الرئيسية", "home", true),
+        ("directory", "/directory", "أرقام وخدمات", "الدليل", "phone", true),
+        ("properties", "/properties", "عقارات", "العقارات", "building", Flags.IsEnabled(Features.Properties)),
+        ("suggestions", "/suggestions", "اقترح ميزة", "اقتراحات", "flag", Flags.IsEnabled(Features.Suggestions)),
+    }.Where(i => i.On).ToList();
+    // Too many items would not fit: show the first few and put the rest in a "المزيد" (more) menu.
+    // "suggestions" is the last item, so it moves into that menu when the list grows.
+    const int BottomMax = 4;
+    var tiered = navItems.Count > 3; // 3 links always fit in the top menu; more than that needs the tiers + More menu
+    var bottomVisible = navItems.Count > BottomMax ? navItems.Take(BottomMax - 1).ToList() : navItems;
+    var bottomMore = navItems.Skip(bottomVisible.Count).ToList();
 }
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -48,13 +65,29 @@
             <label class="search-box">
                 @Icons.Svg("search", 20, 2.2)
                 <span class="sr-only">بحث</span>
-                <input type="search" name="q" placeholder="ابحث عن عقار أو رقم…" value="@Context.Request.Query["q"]">
+                <input type="search" name="q" placeholder="@(Flags.IsEnabled(Features.Properties) ? "ابحث عن عقار أو رقم…" : "ابحث عن رقم أو محل…")" value="@Context.Request.Query["q"]">
             </label>
         </form>
         <nav class="header-nav" aria-label="القائمة">
-            <a href="/" aria-current="@Current("home")">الرئيسية</a>
-            <a href="/directory" aria-current="@Current("directory")">أرقام وخدمات</a>
-            <a href="/properties" aria-current="@Current("properties")">عقارات</a>
+            @* Top menu: 2 items always; the next 2 only on wide screens (class "tw"); everything else lives in the More menu. *@
+            @for (var n = 0; n < navItems.Count && (n < 4 || !tiered); n++)
+            {
+                var i = navItems[n];
+                <a href="@i.Href" class="@(tiered && n >= 2 ? "tw" : null)" aria-current="@Current(i.Key)">@i.Top</a>
+            }
+            @if (tiered)
+            {
+                <details class="more @(navItems.Count > 4 ? null : "more-narrow")">
+                    <summary aria-current="@(navItems.Skip(4).Any(i => i.Key == nav) ? "page" : null)">المزيد @Icons.Svg("back", 14, 3)</summary>
+                    <div class="more-menu">
+                        @for (var n = 2; n < navItems.Count; n++)
+                        {
+                            var i = navItems[n];
+                            <a href="@i.Href" class="@(n < 4 ? "mw" : null)" aria-current="@Current(i.Key)">@i.Top</a>
+                        }
+                    </div>
+                </details>
+            }
         </nav>
         <span class="spacer"></span>
         <a class="btn btn-primary header-cta" href="/add">@Icons.Svg("plus", 20, 2.4) أضف إعلانك</a>
@@ -67,13 +100,23 @@
 </main>
 
 <footer class="site-footer">
-    @site.SiteName · <a href="/about">عن الموقع</a> · <a href="/about#contact">تواصل معنا</a> · <a href="/policy">سياسة النشر</a>
+    @site.SiteName · <a href="/about">عن الموقع</a>@if (!string.IsNullOrWhiteSpace(site.WhatsApp)) { <text> · <a href="/about#contact">تواصل معنا</a></text> } · <a href="/policy">سياسة النشر</a>
 </footer>
 
-<nav class="bottom-nav" aria-label="التنقل">
-    <a href="/" aria-current="@Current("home")">@Icons.Svg("home", 26)الرئيسية</a>
-    <a href="/directory" aria-current="@Current("directory")">@Icons.Svg("phone", 26)الدليل</a>
-    <a href="/properties" aria-current="@Current("properties")">@Icons.Svg("building", 26)العقارات</a>
+<nav class="bottom-nav" aria-label="التنقل" style="--tabs:@(bottomVisible.Count + (bottomMore.Count > 0 ? 1 : 0) + 1)">
+    @foreach (var i in bottomVisible)
+    {
+        <a href="@i.Href" aria-current="@Current(i.Key)">@Icons.Svg(i.Icon, 26)@i.Bottom</a>
+    }
+    @if (bottomMore.Count > 0)
+    {
+        <details class="more">
+            <summary aria-current="@(bottomMore.Any(i => i.Key == nav) ? "page" : null)">@Icons.Svg("grid", 26)المزيد</summary>
+            <div class="more-menu">
+                @foreach (var i in bottomMore) { <a href="@i.Href" aria-current="@Current(i.Key)">@Icons.Svg(i.Icon, 22)@i.Top</a> }
+            </div>
+        </details>
+    }
     <a href="/add" class="add-tab" aria-current="@Current("add")"><span class="dot">@Icons.Svg("plus", 22, 2.6)</span>أضف إعلان</a>
 </nav>
 

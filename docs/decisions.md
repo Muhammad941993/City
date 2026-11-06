@@ -1,0 +1,201 @@
+# Decision Log
+
+Important technical decisions in this project and why we made them.
+Newest at the bottom. Never delete entries; mark changed ones "Superseded by NNN".
+
+Status: Accepted · Asked user · Superseded by NNN
+
+---
+
+## 001 – Upgrade from .NET 8 to .NET 10
+- **Date:** 2026-10-15
+- **Status:** Accepted
+- **Context:** The installed SDK is 10.0.401, but the projects targeted `net8.0`.
+- **Options considered:** A – install the .NET 8 SDK alongside / B – move the projects to `net10.0`.
+- **Decision:** B. Target `net10.0` and move EF Core, Identity, Npgsql and `dotnet-ef` to 10.x.
+- **Why:** Matches what is installed; .NET 8 is the older release. Build and all 39 tests pass.
+- **Trade-offs:** The `deploy/` setup and README still mention .NET 8 and must be updated before deploying.
+- **Revisit if:** The production server cannot run .NET 10.
+- **Learn more:** Glossary: Target framework, NuGet package.
+
+---
+
+## 002 – Optional in-memory database for local development
+- **Date:** 2026-10-15
+- **Status:** Asked user
+- **Context:** The app needs PostgreSQL, which is not installed on this machine (no Docker either).
+- **Options considered:** A – install PostgreSQL / B – in-memory database in Development only / C – user installs it themselves.
+- **Decision:** B. Setting `Database:InMemory=true` (Development only) makes `Program.cs` use EF Core's in-memory provider instead of Npgsql.
+- **Why:** Lets us view the pages immediately with no install. Production and default runs still use PostgreSQL.
+- **Trade-offs:** Data is lost on every restart and behaviour can differ slightly from PostgreSQL (no real SQL, no migrations).
+- **Revisit if:** We need to test migrations or real queries; then use a real PostgreSQL.
+- **Learn more:** Glossary: In-memory database, EF Core.
+
+---
+
+## 003 – Admin-controlled feature switches stored in the database
+- **Date:** 2026-11-03
+- **Status:** Asked user
+- **Context:** We launch with services/phones only; property listings come in a later launch, and other features (e.g. restaurants) may follow. Each needs an easy on/off.
+- **Options considered:** A – config-file flags / B – admin toggles saved in the database / C – config defaults plus admin override.
+- **Decision:** B. A `FeatureSettings` table (key + enabled), a cached `FeatureService`, an admin page `/admin/settings`, and one global page filter that answers 404 for the pages of a switched-off feature.
+- **Why:** The admin can flip a feature live with no deploy or restart. The 404 filter stops hidden pages being reached by typing the URL. A new feature is one entry in `Features.All` plus wrapping its UI in `Flags.IsEnabled(...)`.
+- **Trade-offs:** One new table and migration (`AddFeatureSettings`). The cache lives in one server process, so running several servers would need a shared cache. Properties default to OFF, so existing deployments hide properties after the update until the admin turns them on.
+- **Revisit if:** We run more than one app instance, or want per-feature settings beyond on/off.
+- **Learn more:** Glossary: Feature flag, Page filter. Files: `Services/FeatureService.cs`, `Pages/Admin/Settings.cshtml`.
+
+---
+
+## 004 – "Images" as a second feature switch (off at launch)
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Context:** Free hosts lose uploaded files on redeploy, and the first launch is services/phones only, so images are postponed.
+- **Options considered:** A – remove the upload code for now / B – reuse the feature switch from decision 003.
+- **Decision:** B. `Features.Images` (default OFF). When off, the add/edit forms hide the upload field and the server ignores any uploaded files; place pages, cards and share previews show no photos.
+- **Why:** No code is deleted, and turning it on later is one click at `/admin/settings`. Existing images stay in the database and appear again when switched on.
+- **Trade-offs:** Photos already uploaded are hidden, not deleted, while the switch is off. Property images are covered by the Properties switch.
+- **Revisit if:** We move uploads to object storage (e.g. Cloudflare R2) and want images on.
+- **Learn more:** Decision 003; `Services/FeatureService.cs`.
+
+---
+
+## 005 – City name editable by the admin (saved in the database)
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Context:** The city name was only set in config (`Site:CityName`), so changing it needed a redeploy.
+- **Options considered:** A – keep config only / B – new `SiteSettings` table (key + text value) edited at `/admin/settings`.
+- **Decision:** B. A saved name overrides the config value by updating the shared `SiteOptions`, so every page that shows the site name changes at once. Config remains the default until the admin saves.
+- **Why:** Same approach as the feature switches (decision 003); no page needed changing. The table is generic, so other texts (e.g. the WhatsApp number) can be added later.
+- **Trade-offs:** One new table/migration (`AddSiteSettings`). The value is cached in the app process, like the feature switches.
+- **Revisit if:** We run several app instances; then the cache needs sharing.
+- **Learn more:** `Services/SiteSettingsService.cs`, `Pages/Admin/Settings.cshtml`.
+
+---
+
+## 006 – Site WhatsApp number editable by the admin; property text follows the Properties switch
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Context:** The About/Contact/Policy pages still talked about properties, and "Contact us" showed a placeholder when no number was configured.
+- **Options considered:** A – edit the page text by hand now and again at the next launch / B – make the text follow the Properties switch and make the WhatsApp number an admin setting.
+- **Decision:** B. About, Policy, the 404 page and the default meta description switch wording with `Features.Properties`. The WhatsApp number is stored in `SiteSettings` (same table as decision 005); an empty number hides the "Contact us" section and its footer link.
+- **Why:** No page edits are needed when properties launch, and visitors never see a placeholder.
+- **Trade-offs:** Only mobile numbers are accepted (WhatsApp links need one).
+- **Revisit if:** The site needs more contact methods (email, phone, address).
+- **Learn more:** Decision 005; `Services/SiteSettingsService.cs`.
+
+---
+
+## 007 – Category icons: bigger built-in set with Arabic names and a visual picker
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Context:** The category icon dropdown showed English keys, there were only 11 icons, and top-level categories could not be deleted.
+- **Options considered:** A – let the admin upload their own icon files / B – a larger built-in icon set chosen from a picker.
+- **Decision:** B. `Icons.Choices` lists 23 icons with Arabic labels; the new-category form shows them as a clickable grid, edit rows use an Arabic dropdown. Top-level categories can be deleted when they have no sub-categories and no places.
+- **Why:** Built-in SVG icons match the site style, need no file storage (images are off for now) and cannot break layout. Uploads would need the image storage we postponed.
+- **Trade-offs:** The admin can only pick from our list; a new icon needs a code change (one line in `Icons.cs` plus its label).
+- **Revisit if:** Admins regularly need icons that are not in the list.
+- **Learn more:** `Services/Icons.cs`, `Pages/Admin/Taxonomy.cshtml`.
+
+---
+
+## 008 – Visitor suggestions as a moderated poll
+- **Date:** 2026-11-05
+- **Status:** Asked user
+- **Context:** We want visitors to tell us which feature to build next, without letting anyone publish text on the site unreviewed.
+- **Options considered:** A – a plain "contact us" message box / B – a poll where visitors add options, hidden until the admin publishes them, and vote on published ones.
+- **Decision:** B. New `Suggestions` table (`Text`, `IsPublic` default false, `Votes`). Public page `/suggestions`; admin page `/admin/suggestions` with publish/hide, delete, bulk actions, paging and a 30-day clean-up. Votes: one per device, remembered in a cookie (`cg.votes`), with a per-IP rate limit (5 new suggestions and 60 votes per hour). No contact details are collected. A feature switch (`Features.Suggestions`, default ON) can hide the page.
+- **Why:** The admin controls what the public sees. Visitors need no account. A cookie instead of a vote table keeps the schema small.
+- **Trade-offs:** Cookie votes can be cheated by clearing cookies or using another browser, so counts are a guide, not an election. Admins cannot reply to senders (text only).
+- **Revisit if:** Spam gets through (add stricter limits or a vote table), or you want to reply to senders (add optional contact).
+- **Learn more:** Glossary: Rate limiting. Files: `Services/SuggestionService.cs`, `Services/RateLimits.cs`, `Pages/Suggestions`, `Pages/Admin/Suggestions`.
+
+---
+
+## 009 – One navigation list with a "More" menu; suggestions link moves to the top menu
+- **Date:** 2026-11-05
+- **Status:** Accepted
+- **Context:** The suggestions link was hidden in the footer. We also needed to know how the menus behave when more pages (properties, markets, restaurants, jobs...) are added. A test with 7 items broke the desktop header (wrapped labels, page overflowed sideways) and crammed 8 tabs into the phone bottom bar.
+- **Options considered:** A – shrink text and keep everything visible / B – scroll the menu sideways / C – show the first few items and put the rest in a "المزيد" menu.
+- **Decision:** C. One `navItems` list in `Pages/Shared/_Layout.cshtml` feeds both menus; new pages are added before `suggestions`, which stays last. Phone bar: up to 4 items, otherwise 3 + "المزيد" (+ the add button). Desktop: 3 or fewer items are plain links; with more, 2 show below 1200px and 4 from 1200px, the rest go in "المزيد". The footer link was removed.
+- **Why:** No horizontal overflow at 375 / 900 / 1200px and tap targets stay large; the same rule works for any number of features. `<details>` needs no JavaScript to open (a few lines in `site.js` close it on outside tap / Escape).
+- **Trade-offs:** Items in "المزيد" are one tap further away, and suggestions moves into it once there are more than 4 pages.
+- **Revisit if:** One page becomes far more important than the rest (move it to the front or give it a button).
+- **Learn more:** Decision 008; `wwwroot/css/site.css` ("More" menu section).
+
+---
+
+## 010 – Security hardening: layered limits, headers, admin hardening
+- **Date:** 2026-11-05
+- **Status:** Asked user
+- **Context:** Before launch we needed protection against bulk scraping of the phone directory, abuse of search/login/forms, and common web attacks. Phone numbers must stay visible (that is the product).
+- **Options considered:** A – only throttle and keep numbers visible / B – tap-to-reveal numbers / C – login-only numbers. For `/admin`: public URL with strong login, or restricted to the owner's IP.
+- **Decision:** A, and a public `/admin` with a strong login. Per-IP limits (100 pages/min overall, directory 40/min, search 20/min, login 8 per 10 min, forms 10/hour; configurable in `RateLimits`), directory lists 30 per page, a filter for empty/scraper-library User-Agents, Content-Security-Policy and other headers, hardened admin cookie and lockout, production refuses weak admin passwords, smaller request bodies, a stricter `deploy/nginx.conf`, and `docs/SECURITY.md` (server checklist, Cloudflare).
+- **Why:** Makes copying the whole list slow without hurting visitors or search ranking. Limits sit at 100/min rather than lower because many mobile users share one IP (carrier NAT). The CSP forced moving inline `onclick`/`onchange` handlers into `site.js` (`data-confirm`, `data-autosubmit`, `data-select-all`); a test now fails if inline handlers or scripts come back.
+- **Trade-offs:** A determined scraper with many IPs is slowed, not stopped. The User-Agent filter is easy to bypass. A shared office/carrier IP could hit a limit (tune in config). Rate-limit state is in memory (resets on restart; per server). The page number now uses `?p=` because `?page=` is reserved by Razor Pages (this also fixed a bug where the properties list could never leave page 1).
+- **Revisit if:** Scraping gets through (turn on Cloudflare rules, tighten limits), real users get 429s (raise limits), more than one person gets admin access (add 2-step login), or we run several app servers (move limits to nginx/Cloudflare or a shared store).
+- **Learn more:** `docs/SECURITY.md`, `Services/RateLimits.cs`, `Services/SecurityMiddleware.cs`, `Pages/Directory/Category.cshtml.cs`.
+
+---
+
+## 011 – Dev-only demo data switch for layout testing
+- **Date:** 2026-11-05
+- **Status:** Accepted
+- **Context:** We needed to see how the site looks with many sections and many places, without typing hundreds of rows by hand.
+- **Options considered:** A – add rows through the admin pages by script / B – a development-only seeder switch.
+- **Decision:** B. `Database__SeedDemo=true` (Development only, `Data/DemoData.cs`) adds 4 sections (pets, cars, fitness, finance) with 2 sub-sections and 60 published places each. It runs once and cannot run in production (guarded by `IsDevelopment()`).
+- **Why:** Fast, repeatable, and keeps test data out of the real seed. Combine with `Database__InMemory=true` so nothing persists.
+- **Trade-offs:** The demo places have made-up names and numbers; never use this switch against a real database.
+- **Revisit if:** We want richer fake data (photos, properties).
+- **Learn more:** `Data/DemoData.cs`, `tests/CityGuide.Tests/DemoDataTests.cs`.
+
+---
+
+## 012 – Directory pages show 15 places; search works on both databases
+- **Date:** 2026-11-05
+- **Status:** Accepted (changes the page size chosen in decision 010)
+- **Context:** With 60 places in a section, 30 tall cards per page felt crowded, especially on phones (about 8 screens of scrolling). Separately, `/search` crashed with a 500 in the development database because it used PostgreSQL's `ILike`.
+- **Options considered:** Page size 30 (as before) / 15 / 20. Search: keep `ILike` and only fix it for development / use `LOWER(column) LIKE lower(pattern)`, which both PostgreSQL and the in-memory database understand.
+- **Decision:** 15 per page (`CategoryModel.PageSize`). The demo sections now have 4 sub-sections of 15, so picking a sub-section shows one page. Search lowercases both sides and uses `EF.Functions.Like`, with the same `%` and `_` escaping as before.
+- **Why:** About half the scrolling per page, and still hard to bulk-copy. One search code path means the tests that run against the in-memory database exercise the same query that runs in production.
+- **Trade-offs:** A big section needs more page taps (60 places = 4 pages). `lower(column) LIKE` cannot use a plain index; if search gets slow with thousands of places, add a trigram index and go back to `ILike` for PostgreSQL only.
+- **Revisit if:** Search becomes slow, or users ask for "show more" instead of pages.
+- **Learn more:** `Pages/Search.cshtml.cs`, `tests/CityGuide.Tests/SearchTests.cs`.
+
+---
+
+## 013 – Search results are paged (15 per page, both groups together)
+- **Date:** 2026-11-05
+- **Status:** Accepted
+- **Context:** Search showed up to 30 results at once with no way to see more, which was crowded and also hid anything past 30.
+- **Options considered:** Separate pagers for places and properties / one shared page number / "show more" button.
+- **Decision:** One shared `?p=` page number. Page N shows the Nth 15 results of each group (directory and, when on, properties). Headings show the real totals; a group that has run out says "خلصت نتائج ..." while the other continues. Out-of-range pages fall back to a real page.
+- **Why:** One pager is simpler for visitors and for the page, and works without JavaScript. Fixed order (verified first, then name, then id) keeps pages stable.
+- **Trade-offs:** When one group is much longer than the other, later pages show only the longer group.
+- **Revisit if:** Visitors mostly want just one group (add tabs per group).
+- **Learn more:** `Pages/Search.cshtml.cs`, `tests/CityGuide.Tests/SearchTests.cs`.
+
+---
+
+## 014 – Search can be narrowed by category (picker + chips with counts)
+- **Date:** 2026-11-05
+- **Status:** Asked user
+- **Context:** One big search mixes everything; visitors with many results want to narrow to one kind of place, but often do not know the category before they search.
+- **Options considered:** A – force a category before searching / B – separate result pages per category / C – keep one search, add a category picker and chips showing the result count per category.
+- **Decision:** C. `?cat=<slug>` narrows to one top-level category (sub-categories included); `?cat=_properties` shows properties only (only when that feature is on). The picker sits under the search box (default "كل التصنيفات") and the chips ("الكل (60) · سيارات (15) …") show where the results are. Unknown categories mean "everything". Paging keeps the chosen category. Counts are one extra grouped query.
+- **Why:** The default stays "search everything", so nobody misses results by choosing wrongly, while the chips make a long result list easy to cut down. `_properties` has an underscore, which category slugs cannot contain, so it can never clash with a real category.
+- **Trade-offs:** Chip counts are for the whole search (not only the current page). The search box in the page header and on the home page is still global; the per-category search box on category pages is not built yet.
+- **Revisit if:** Visitors mostly search inside one category (add the scoped search box on `/directory/{slug}`).
+- **Learn more:** `Pages/Search.cshtml(.cs)`, `tests/CityGuide.Tests/SearchTests.cs`, `wwwroot/js/site.js` (chip reveal).
+
+---
+
+## 015 – Place cards: one column everywhere, compact card
+- **Date:** 2026-11-05
+- **Status:** Accepted
+- **Context:** On wide screens the place list used two columns, and each card had three stacked rows (name, number, three buttons) about 230px tall on a phone. The "التفاصيل" button repeated what tapping the name already did.
+- **Options considered:** Keep two columns on desktop / one column everywhere with a compact card / a table-like list.
+- **Decision:** One column on every screen size (search and section pages), in a centered 860px reading column (`.list-page`). The card's top part (avatar, name, area, open/closed) is the link to the place page, with a small arrow. The phone number and the green call button share a row, and WhatsApp is a compact icon button (the word "واتساب" appears from 900px up). On screens from 640px the card becomes a single row: info on one side, number and buttons on the other. The "التفاصيل" button was removed.
+- **Why:** A directory is scanned top to bottom and used for one action (call), so a single column is easier to read and scan, avoids eyes jumping between columns, and keeps tap targets large. Cards are about a third shorter on phones (157px against about 230px) so more results fit on a screen, and wide screens no longer stretch or crowd the content.
+- **Trade-offs:** Wide screens show fewer cards at once than two columns would. The details link is now less visible than a button, so it relies on the arrow and on people tapping the name.
+- **Revisit if:** Users do not find the place page (add a "التفاصيل" link back), or a denser view is wanted (add a compact toggle).
+- **Learn more:** `Pages/Shared/_PlaceCard.cshtml`, "Place cards" in `wwwroot/css/site.css`.

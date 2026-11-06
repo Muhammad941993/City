@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CityGuide.Web.Pages;
 
-public class IndexModel(AppDbContext db, CityClock clock) : PageModel
+public class IndexModel(AppDbContext db, CityClock clock, FeatureService features) : PageModel
 {
     public List<Category> Categories { get; private set; } = new();
     public List<Property> Latest { get; private set; } = new();
@@ -15,7 +15,8 @@ public class IndexModel(AppDbContext db, CityClock clock) : PageModel
     public async Task OnGetAsync()
     {
         Categories = await db.TopCategoriesAsync();
-        Latest = await PropertySearch.Apply(db.PropertiesWithDetails(), new PropertyFilter(), clock.UtcNow)
+        if (features.IsEnabled(Features.Properties))
+            Latest = await PropertySearch.Apply(db.PropertiesWithDetails(), new PropertyFilter(), clock.UtcNow)
             .Take(6).ToListAsync();
         Emergency = await db.EmergencyAsync();
     }
