@@ -308,3 +308,16 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Writes are best effort in a separate save: if the log write fails the action stands and the failure goes to the app log, so a moderation click never fails because of the log, but in rare cases an action could be missing from it. Not logged: category/area edits, settings changes, photo deletion, logins. There is no automatic cleanup; the table grows by a few rows per admin action.
 - **Revisit if:** Several admins need stronger guarantees (write the log row in the same transaction as the change) or the table gets large (delete rows older than a year).
 - **Learn more:** `Domain/AdminLogEntry.cs`, `Services/AdminLog.cs`, `Pages/Admin/Log.cshtml(.cs)`, migration `AddAdminLog`. Glossary: Audit log.
+
+---
+
+## 024 – Launch runbook: provider-neutral Ubuntu steps, publish on your PC, Cloudflare address file
+- **Date:** 2026-11-07
+- **Status:** Accepted
+- **Context:** Launch day is mostly server work. The plan said to prepare exact commands for the chosen host, but no host has been chosen yet, and the repo had only a short deploy list.
+- **Options considered:** A – wait until a host is chosen and write host-specific steps / B – a numbered, copy-paste runbook for plain Ubuntu LTS that works on any VPS / C – an all-in-one install script.
+- **Decision:** B, in `docs/LAUNCH.md`. Every step ends with a "Check" line. Secrets (database password, admin password) are generated on the server with `openssl` and written straight into the `chmod 600` settings file, never into the repo. The app is built and published on the owner's PC and copied with `scp`/`rsync`, so the server needs only the runtime (no SDK, no source code). Cloudflare's real-visitor-address setup goes into its own `/etc/nginx/conf.d/cloudflare-realip.conf`, generated from Cloudflare's published address lists, so the site's nginx file stays untouched. Fixes made to `deploy/nginx.conf` while writing it: the admin login limit now also covers the 2-step code page and the security page, and the CSV import page is allowed an upload body (it was stuck under nginx's 2 MB default). Documented that the admin account is only created once, so a lost password is reset by deleting the account and restarting; and that `Admin__Password` can be blanked after the first login.
+- **Why:** A script would hide what runs as root on a new server; for a first launch the owner should see each command and its check. Provider-neutral steps cost nothing extra and stay valid if the host changes.
+- **Trade-offs:** Many manual copy-paste steps (about an hour). No automation for repeat deployments beyond the short "Updating the site" block. `apt` may not offer the .NET 10 runtime on every Ubuntu release; the runbook says how to detect that and where to get it instead.
+- **Revisit if:** You deploy often (add a deploy script or CI) or move to containers / a managed platform.
+- **Learn more:** `docs/LAUNCH.md`, `deploy/nginx.conf`, `docs/SECURITY.md`.

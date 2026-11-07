@@ -1,6 +1,6 @@
 # Security checklist
 
-Read this before launch and again before each deploy. The app protects itself (rate limits, security headers, bot
+Read this before launch and again before each deploy. **For the order to do things in on launch day, follow `docs/LAUNCH.md`.** The app protects itself (rate limits, security headers, bot
 filter, admin hardening); most of the rest is the **server** and cannot be checked from the code.
 
 ## What the app already does
@@ -30,7 +30,7 @@ the best extra defence.
 4. **fail2ban:** enable the `sshd` jail; optionally a jail that bans IPs with many 429/401 lines in the nginx log.
 5. **Automatic security updates:** `sudo apt install unattended-upgrades`.
 6. **PostgreSQL:** a dedicated `cityguide` user that owns only the `cityguide` database, a long random password, `listen_addresses = 'localhost'`.
-7. **Secrets:** `/opt/cityguide/cityguide.env` with `chmod 600`, owned by the service user. Also lock down the login-key folder (`DataProtection__KeysPath`, e.g. `/opt/cityguide/keys`): `chmod 700`, owned by the service user, because the keys that sign admin login cookies are stored there as plain files (the app logs a warning about this; it is expected). Never commit either. Use a long unique admin password (a passphrase of 4+ random words is fine).
+7. **Secrets:** `/opt/cityguide/cityguide.env` with `chmod 600`, owned by the service user. Also lock down the login-key folder (`DataProtection__KeysPath`, e.g. `/opt/cityguide/keys`): `chmod 700`, owned by the service user, because the keys that sign admin login cookies are stored there as plain files (the app logs a warning about this; it is expected). Never commit either. Use a long unique admin password (a passphrase of 4+ random words is fine). The admin account is created only once from `Admin__Password`; after your first login you may blank that line so the password is not left on the server (`docs/LAUNCH.md` explains how to reset a lost one).
 8. **HTTPS:** run `certbot --nginx`; the app sends the HSTS header itself in production.
 9. **nginx:** use `deploy/nginx.conf`, then `sudo nginx -t && sudo systemctl reload nginx`.
 10. **Backups:** install the nightly backup (see "Monitoring and backups" below), copy it to another place (another server or cloud storage), and do one restore test. When images are turned on, set `UPLOADS_DIR` so the photos are archived too.

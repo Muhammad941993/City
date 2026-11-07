@@ -67,7 +67,7 @@ dotnet ef migrations add <Name> -p src/CityGuide.Web -o Data/Migrations
 
 ## Deploy (small Linux VPS)
 
-Read **`docs/SECURITY.md`** first: it has the server checklist (firewall, SSH, Cloudflare, backups).
+For a first launch follow **`docs/LAUNCH.md`**: the numbered, copy-paste runbook (server, database, HTTPS, Cloudflare, backups, first login, go-live checklist). **`docs/SECURITY.md`** has the reasons and the longer checklist. The short list below is only an overview.
 
 1. Install the **ASP.NET Core 10 runtime** ([install guide](https://learn.microsoft.com/dotnet/core/install/linux)), PostgreSQL and nginx. Create a `cityguide` database and user.
 2. `dotnet publish src/CityGuide.Web -c Release -o /opt/cityguide/app`
