@@ -39,7 +39,7 @@ docs/        decisions.md (why things are the way they are), glossary.md, SECURI
 
 Requires the **.NET 10 SDK**.
 
-**With PostgreSQL** (the real setup): have PostgreSQL on localhost with user/password `postgres` (see `appsettings.json`), then:
+**With PostgreSQL** (the real setup): have PostgreSQL on localhost with user/password `postgres` (see `appsettings.Development.json`), then:
 
 ```bash
 dotnet run --project src/CityGuide.Web

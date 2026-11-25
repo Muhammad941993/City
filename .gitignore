@@ -482,3 +482,12 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Deployment output (see docs/LAUNCH.md): never commit it
+/publish/
+publish.zip
+# Local secrets and settings overrides
+appsettings.Production.json
+appsettings.Local.json
+*.env
+!deploy/*.env.example
