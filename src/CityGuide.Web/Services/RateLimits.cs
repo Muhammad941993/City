@@ -75,6 +75,12 @@ public static class RateLimits
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RateLimit")
                 .LogWarning("429 {Method} {Path} from {Ip}", http.Request.Method, http.Request.Path, Ip(http));
 
+            if (CityGuide.Web.Api.FrontendGate.IsApi(http.Request.Path))
+            {
+                await http.Response.WriteAsJsonAsync(new { status = 429, title = "Too many requests" }, token);
+                return;
+            }
+
             http.Response.ContentType = "text/html; charset=utf-8";
             await http.Response.WriteAsync(
                 "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +

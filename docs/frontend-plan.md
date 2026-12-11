@@ -1,0 +1,68 @@
+# Frontend separation plan
+
+Written 2026-12-09. Decision 026: React 19 + TypeScript, rendered on Cloudflare Workers with
+React Router 8 (framework mode); the .NET app becomes a JSON API. Versions on npm today:
+react 19.3, react-router 8.5, vite 8.4, typescript 7.0, wrangler 4.172.
+
+Sizes: **S** about 1-2 hours, **M** about half a day, **L** about a day.
+
+## How it fits together
+
+```
+Visitor ──> yourcity.com (Cloudflare Worker: React Router renders the HTML)
+                 │  server-to-server fetch, adds the visitor's real IP + a secret header
+                 ▼
+            api.yourcity.com (nginx → ASP.NET Core API on the small server)
+                 │
+                 ▼
+            PostgreSQL (Azure)
+```
+
+- The browser talks **only to the Worker**. Forms and admin actions go to React Router "actions",
+  which call the API from the Worker. So: no CORS setup, and the admin login cookie stays on the
+  main domain.
+- The Worker sends `X-Visitor-IP` plus a shared secret header; the API trusts the IP only when the
+  secret matches. Without this, every visitor looks like a Cloudflare address and the per-IP rate
+  limits stop working.
+- Turnstile checks, rate limits, moderation rules, image processing and admin 2-step login all stay
+  in .NET. The frontend never makes a security decision on its own.
+
+## Phase 0 – before starting (decide)
+- Launch the current Razor site first, or wait for the new frontend? **Recommended: launch first.**
+  The API is added next to the Razor pages, so nothing breaks while the frontend is built.
+- Repo layout: a `frontend/` folder in this repo, next to `src/`. One place for issues and history.
+
+## Phase 1 – JSON API in the .NET app (L)
+
+**Status 2026-12-11:** read endpoints, key check, real visitor IP, OpenAPI and tests done (decisions 027, 028).
+Still to do: the public forms as API calls (add place/property with photos, report, suggest, vote), which need
+Turnstile passed through the Worker. Admin endpoints are built with Phase 4.
+
+- Minimal API endpoints under `/api/v1/` that reuse the existing `Services/` (queries, search,
+  suggestions, moderation). Razor pages keep working alongside.
+- An OpenAPI document; TypeScript types are generated from it, so frontend and API can't drift.
+- Real-IP + secret-header middleware; the rate limits read the forwarded IP.
+- Tests: xUnit tests for each endpoint (same style as today).
+
+## Phase 2 – Frontend skeleton (M)
+- `frontend/`: React Router 8 + Cloudflare template, TypeScript strict, Arabic RTL layout.
+- Reuse the current `site.css` as is (hand-written CSS, no UI library) so the look doesn't change.
+- Deploy a preview to a `*.workers.dev` address; nothing public changes yet.
+
+## Phase 3 – Public pages, one group at a time (L, several sessions)
+1. Layout, home, emergency numbers
+2. Directory, category, place details (with JSON-LD, canonical, noindex rules)
+3. Search with category chips and paging
+4. Suggestions (vote, add)
+5. Add place / add property forms (Turnstile), submitted page
+6. Properties list and details, about, policy, 404
+- `sitemap.xml`, `robots.txt`, `site.webmanifest`: the Worker passes them through from the API.
+
+## Phase 4 – Admin area (L)
+- Login + 2-step code, review queue, places, properties, import (preview/confirm), taxonomy,
+  suggestions, settings, action log, security page.
+
+## Phase 5 – Switch over (M)
+- DNS: `yourcity.com` → Worker, `api.yourcity.com` → server. nginx config updated.
+- Check SEO (Search Console, Rich Results Test), speed on a real phone, Workers CPU time.
+- Remove the Razor pages after a quiet week; the API keeps `/healthz`.

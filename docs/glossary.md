@@ -12,6 +12,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** An invisible 3-byte marker at the start of a UTF-8 text file. Excel writes one when you save «CSV UTF-8» and needs one to show Arabic correctly when opening a file.
 **In this project:** The import ignores it when reading; the downloadable template includes it (decision 016).
 
+### Burstable tier / SKU (Azure)
+**What it is:** A "SKU" is Azure's name for a size/price option. The Burstable tier is the cheapest family of database sizes: it runs at a low baseline and saves up credits so it can briefly run faster when busy. B1ms = 1 vCore, 2 GB RAM; B2s = 2 vCores, 4 GB RAM.
+**In this project:** The Azure PostgreSQL server `cityguidedb` (resource group `city-rg`). The free account covers B1ms only (decision 025).
+
 ### Canonical URL
 **What it is:** A `<link rel="canonical">` tag telling search engines which address is the "real" one for a page, so `/places/5?utm_source=whatsapp` and `/places/5` count as one page instead of two.
 **In this project:** Added in `_Layout.cshtml` by `Seo.Canonical`, which drops tracking parameters (decision 021).
@@ -27,6 +31,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Delimiter
 **What it is:** The character separating cells in a CSV: `,` `;` or a tab. Excel picks it from the computer's regional settings, so Egyptian and European machines often produce `;`.
 **In this project:** `PlaceImport` reads the header line and picks the most common of the three.
+
+### DTO (data transfer object)
+**What it is:** A small class or record that only describes what an API sends, separate from the database entity, so private fields never leak and the database can change without breaking clients.
+**In this project:** `Api/ApiModels.cs` (`PlaceCard`, `PropertyDetail`, ...) (decision 027).
 
 ### EF Core (Entity Framework Core)
 **What it is:** A library that lets C# code read and write a database using objects instead of hand-written SQL.
@@ -52,13 +60,25 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A block of JSON in the page (`<script type="application/ld+json">`) that describes the page in schema.org vocabulary, such as "this is a LocalBusiness with this phone and these opening hours". Search engines read it; browsers never run it.
 **In this project:** `Seo.PlaceJsonLd` on place pages and `Seo.WebSiteJsonLd` on the home page (decision 021).
 
+### Load test
+**What it is:** A program that pretends to be many visitors at once and measures how fast the site answers and how much CPU and RAM it uses.
+**In this project:** Used on 2026-12-09 to compare the current Razor pages with a JSON API on one CPU core (500 simulated users; no code kept in the repo).
+
 ### Memory cache (IMemoryCache)
 **What it is:** A key-value store inside the running app's RAM where entries expire after a set time and vanish on restart.
 **In this project:** Holds an uploaded import file for 30 minutes between preview and confirm (decision 016).
 
+### Middleware
+**What it is:** A step every request passes through, in order, before reaching a page or endpoint (and the response on the way back). Each step can change the request, answer it itself, or pass it on.
+**In this project:** `FrontendGate`, `SecurityHeadersMiddleware`, `BotFilterMiddleware`; the order is set in `Program.cs` (decisions 010, 027).
+
 ### Migration (EF Core)
 **What it is:** A generated C# file describing one change to the database structure, applied in order when the app starts.
 **In this project:** `Data/Migrations/*AddPlaceImportBatch*` adds `Places.ImportBatchId` (decision 018).
+
+### Minimal API
+**What it is:** ASP.NET Core's short way to write an HTTP endpoint as one function (`app.MapGet("/path", handler)`), with no controller class. Parameters are filled from the URL, query string or services automatically.
+**In this project:** `Api/PublicApi.cs` (decision 027).
 
 ### noindex
 **What it is:** A `<meta name="robots" content="noindex">` tag asking search engines not to list a page in results (visitors can still open it).
@@ -71,6 +91,14 @@ Terms used in this project, explained simply. Alphabetical.
 ### NuGet package
 **What it is:** A downloadable library for .NET projects, listed in the `.csproj` file.
 **In this project:** EF Core, Identity, Npgsql, SkiaSharp and others; see the `.csproj` files (decision 001).
+
+### OpenAPI
+**What it is:** A standard JSON file that lists an API's addresses, parameters and response shapes. Tools can read it to generate client code, such as TypeScript types.
+**In this project:** `/openapi/v1.json`, Development only (decision 028).
+
+### p50 / p95 / p99 (response-time percentiles)
+**What it is:** p95 = 95% of requests were faster than this time. p50 is the typical visitor, p99 the unlucky 1 in 100. Averages hide slow requests; percentiles show them.
+**In this project:** Reported by the 2026-12-09 load test (see "Load test").
 
 ### Page filter
 **What it is:** Code that runs before and after every Razor Page handler, so one rule can apply to many pages at once.
@@ -87,6 +115,18 @@ Terms used in this project, explained simply. Alphabetical.
 ### Recovery codes
 **What it is:** Single-use backup codes that let you log in when you cannot reach your authenticator app. Each works once.
 **In this project:** 10 are created when 2-step login is turned on and shown once (decision 019, `/admin/security`).
+
+### Shared secret
+**What it is:** A long random password known only to two of your own programs, sent with each request to prove "this call is from my other program". Compared in constant time so attackers can't guess it letter by letter from response times.
+**In this project:** `Frontend:Secret`, sent by the Cloudflare Worker in `X-Frontend-Key` (`Api/FrontendGate.cs`, decision 027).
+
+### SPA (single-page app)
+**What it is:** A site where the server sends an almost empty HTML page plus JavaScript, and the browser builds the page from API data. Fast after the first load, but search engines first see an empty page.
+**In this project:** Being considered for a separate frontend; not suitable for the public SEO pages without SSR.
+
+### SSR (server-side rendering)
+**What it is:** The full HTML page is built before it reaches the browser, so visitors and Google see content immediately. Razor Pages does this on our server; frameworks like React Router or Astro can do it on Cloudflare instead.
+**In this project:** The current site is SSR (Razor Pages); the separate-frontend plan would move SSR to Cloudflare Workers.
 
 ### systemd timer
 **What it is:** Linux's built-in scheduler: a `.timer` file starts a matching `.service` at set times. Unlike cron, `Persistent=true` makes it run once after boot if the server was off at the scheduled time.

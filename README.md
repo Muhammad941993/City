@@ -28,6 +28,7 @@ Admin can switch features on and off, and change the city name and the site's Wh
 src/CityGuide.Web/
   Domain/      entities, enums, listing rules, opening hours, phone helpers
   Data/        AppDbContext, migrations, seeder (categories, placeholder districts, emergency numbers, admin user), dev-only DemoData
+  Api/         JSON API for the separate frontend (/api/v1), frontend key check, response shapes
   Services/    search/filtering, image store, moderation, feature switches, site settings, suggestions, rate limits, security middleware, Turnstile
   Pages/       public pages + Admin/ (review queue, action log, places, bulk import, properties, categories & districts, suggestions, settings, 2-step login)
 tests/CityGuide.Tests/   xUnit tests (rules, search, moderation, images, security, paging, suggestions, place import, 2-step login)

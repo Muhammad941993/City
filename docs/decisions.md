@@ -321,3 +321,46 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Many manual copy-paste steps (about an hour). No automation for repeat deployments beyond the short "Updating the site" block. `apt` may not offer the .NET 10 runtime on every Ubuntu release; the runbook says how to detect that and where to get it instead.
 - **Revisit if:** You deploy often (add a deploy script or CI) or move to containers / a managed platform.
 - **Learn more:** `docs/LAUNCH.md`, `deploy/nginx.conf`, `docs/SECURITY.md`.
+
+## 025 – Azure database size: Burstable B1ms (free tier), fall back to B2s
+- **Date:** 2026-12-01
+- **Status:** Asked user
+- **Context:** The Azure PostgreSQL server `cityguidedb` (resource group `city-rg`) was on Standard_B2s, which the Azure free account does not cover. A first resize attempt hung for about 45 minutes, then timed out and rolled back by itself. The server was then stopped.
+- **Options considered:** A – keep it stopped (Azure restarts it by itself after 7 days, still on B2s) / B – start it on B2s (costs money) / C – start it, then resize to B1ms.
+- **Decision:** C. If the resize had failed, the rule was not to retry, but to keep running on B2s. On the second attempt the resize succeeded: Ready on Standard_B1ms, 32 GB storage, and the site's `/healthz` returns 200.
+- **Why:** B1ms (1 vCore, 2 GB RAM) is the size the free account covers (750 h/month), and it is enough for the site's current traffic.
+- **Trade-offs:** Half the CPU and RAM of B2s. Burstable sizes slow down if they run busy for a long time. Resizing restarts the server (a few minutes of downtime). From a script, `az postgres flexible-server update` needs `--yes`, or it stops at a y/n question.
+- **Revisit if:** Database CPU stays high or pages get slow, or after the free-account period ends.
+- **Learn more:** Glossary "Burstable tier / SKU".
+## 026 – Separate frontend: React 19 + TypeScript on Cloudflare, .NET becomes an API
+- **Date:** 2026-12-09
+- **Status:** Asked user
+- **Context:** The owner wants the frontend separate from the server: the hosting plan is small, and the frontend should be hosted on Cloudflare. A load test (2026-12-09, one CPU core, 500 simulated users at once) showed both setups handle that load with no errors and ~160 MB RAM, but a JSON API costs about half the CPU of a Razor HTML page (~1,900 vs ~900 requests/second at full load).
+- **Options considered:** A – keep Razor, add a React admin only / B – React with server rendering on Cloudflare Workers / C – Astro on Workers / D – plain React SPA (Vite) on Cloudflare Pages.
+- **Decision:** B. React 19 + TypeScript (owner's choice), using React Router 8 in framework mode so pages are rendered on Cloudflare Workers (Claude's recommendation). The .NET app keeps the database, rules, security and admin login, and serves only a JSON API at `api.<domain>`.
+- **Why:** Rendering moves off the small server; the HTML still arrives complete, so SEO stays as good as today (option D would show Google an empty page). React is the most widely used choice, and the API can serve a mobile app later.
+- **Trade-offs:** A big rewrite (~25 public and admin pages), two deploys instead of one, an extra network hop (Cloudflare → server, ~20–80 ms), and the Workers free plan's 10 ms CPU limit per request (paid plan $5/month if pages exceed it). Rate limits must use the real visitor IP forwarded by the Worker.
+- **Revisit if:** Workers' CPU limit or cost becomes a problem, or SEO drops after the switch.
+- **Learn more:** Glossary "SSR", "SPA", "Load test"; `docs/frontend-plan.md`.
+
+## 027 – JSON API v1: read-only first, locked to our frontend with a shared key
+- **Date:** 2026-12-11
+- **Status:** Accepted
+- **Context:** Phase 1 of `docs/frontend-plan.md`. The Cloudflare frontend needs the site's data as JSON, while the Razor site keeps running until the switch.
+- **Options considered:** A – open public API / B – API answers only requests with a secret key from our Worker / C – Cloudflare-only network rules (mTLS, IP lists).
+- **Decision:** B. Read-only endpoints under `/api/v1` (site, areas, home, directory, category, place, search, properties, suggestions). `FrontendGate` refuses `/api` calls without the `X-Frontend-Key` header (403); with the key it trusts `X-Visitor-IP` as the visitor's address, so the per-IP rate limits keep working behind the Worker. No key configured: API off (404) in production, open in Development. The category and search queries moved to `Services/DirectoryQueries.cs`, used by both the pages and the API. Responses are separate records (`Api/ApiModels.cs`), never the database entities, and carry ready-made texts (opening hours, prices, "منذ ...", WhatsApp links). Enums are sent as names ("Rent"). Forms and admin come in later steps.
+- **Why:** An open API would let anyone copy every phone number as JSON, getting around the directory limits. A shared key is simple and works from Workers; Cloudflare's own headers can't carry the visitor IP for Worker subrequests. Prepared texts keep the rules in one place (C#).
+- **Trade-offs:** The key must be kept secret and rotated by hand (change it on server and Worker together). JSON responses are a bit bigger because of the prepared texts. Unknown API paths and errors return a plain JSON/empty body, not the friendly HTML pages.
+- **Revisit if:** Another client (mobile app) needs the API: give it its own key or real API authentication.
+- **Learn more:** Glossary "Shared secret", "DTO", "Middleware", "Minimal API"; `Api/FrontendGate.cs`, `tests/CityGuide.Tests/ApiTests.cs`.
+
+## 028 – Microsoft.AspNetCore.OpenApi 10.0.13 for the API description
+- **Date:** 2026-12-11
+- **Status:** Accepted
+- **Context:** The TypeScript frontend should get its types from the API instead of copying them by hand.
+- **Options considered:** A – Microsoft.AspNetCore.OpenApi (Microsoft's built-in generator) / B – Swashbuckle / C – hand-written TypeScript types.
+- **Decision:** A. The document is served at `/openapi/v1.json` in Development only; the frontend will generate its types from it.
+- **Why:** First-party, matches the .NET 10 version, no extra UI; Swashbuckle is no longer the default in .NET templates. Hand-written types drift from the API without anyone noticing.
+- **Trade-offs:** No built-in "try it" web page (not needed: tests cover the endpoints). The document is not available in production.
+- **Revisit if:** Someone outside the project needs to read the API description online.
+- **Learn more:** Glossary "OpenAPI".

@@ -1,4 +1,5 @@
 using System.Text;
+using CityGuide.Web.Api;
 using CityGuide.Web.Data;
 using CityGuide.Web.Domain;
 using CityGuide.Web.Services;
@@ -14,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site"));
 builder.Services.Configure<ImageOptions>(builder.Configuration.GetSection("Images"));
 builder.Services.Configure<TurnstileOptions>(builder.Configuration.GetSection("Turnstile"));
+builder.Services.Configure<FrontendOptions>(builder.Configuration.GetSection("Frontend"));
 
 // Development-only: run without PostgreSQL (data is lost on restart). Enable with Database:InMemory=true.
 var useInMemory = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Database:InMemory");
@@ -82,6 +84,16 @@ builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o
 builder.Services.AddSingleton<CityClock>();
 builder.Services.AddSingleton<FeatureService>();
 builder.Services.AddScoped<SuggestionService>();
+builder.Services.AddScoped<DirectoryQueries>();
+
+// JSON API for the separate frontend (decision 026). Enums travel as names ("Sale", not 0) and Arabic as-is.
+builder.Services.AddScoped<ApiMapper>();
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+    o.SerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All);
+});
+builder.Services.AddOpenApi();
 var rateLimits = builder.Configuration.GetSection("RateLimits").Get<RateLimitOptions>() ?? new RateLimitOptions();
 builder.Services.AddRateLimiter(o => RateLimits.Configure(o, rateLimits));
 builder.Services.AddSingleton<SiteSettingsService>();
@@ -109,18 +121,26 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 2 * 1024 * 1
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+// Only our frontend may call /api; its requests carry the visitor's real IP (before the bot filter and rate limits).
+app.UseMiddleware<FrontendGate>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (StartupChecks.AdminPasswordProblem(app.Configuration["Admin:Password"], app.Environment.IsDevelopment()) is { } problem)
     throw new InvalidOperationException(problem);
+if (FrontendGate.SecretProblem(app.Configuration["Frontend:Secret"], app.Environment.IsDevelopment()) is { } secretProblem)
+    throw new InvalidOperationException(secretProblem);
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error");
+    // API callers get a JSON error, not the HTML error page.
+    app.UseWhen(ctx => FrontendGate.IsApi(ctx.Request.Path), api => api.UseExceptionHandler(e => e.Run(ctx =>
+        ctx.Response.WriteAsJsonAsync(new { status = 500, title = "Server error" }))));
     app.UseHsts();
 }
 
-app.UseStatusCodePagesWithReExecute("/NotFound", "?code={0}");
+// HTML "not found" page for the site; API answers keep their own (empty or JSON) body.
+app.UseWhen(ctx => !FrontendGate.IsApi(ctx.Request.Path), site => site.UseStatusCodePagesWithReExecute("/NotFound", "?code={0}"));
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -155,6 +175,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
+app.MapPublicApi();
+
+// API description (OpenAPI) at /openapi/v1.json, for generating the frontend's TypeScript types. Development only.
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
 
 // "Add to home screen" data. Generated (not a static file) so the name follows the city name set in /admin/settings.
 app.MapGet("/site.webmanifest", (IOptions<SiteOptions> site) => Results.Json(new
