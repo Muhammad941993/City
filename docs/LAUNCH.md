@@ -50,13 +50,14 @@ export CITY_NAME="اسم المدينة"
 
 sudo apt update && sudo apt -y upgrade
 sudo apt -y install nginx postgresql certbot python3-certbot-nginx ufw fail2ban unattended-upgrades rsync curl
-apt-cache policy aspnetcore-runtime-10.0        # must show a "Candidate:" version
+apt-cache policy aspnetcore-runtime-10.0        # "Candidate:" must be 10.0.16 or newer
 sudo apt -y install aspnetcore-runtime-10.0
-dotnet --list-runtimes                          # must list Microsoft.AspNetCore.App 10.x
+dotnet --list-runtimes                          # must list Microsoft.AspNetCore.App 10.0.16 or newer
 ```
 
 If `apt-cache policy` shows `Candidate: (none)`, follow Microsoft's install guide for your Ubuntu version
-(<https://learn.microsoft.com/dotnet/core/install/linux>) and install the **ASP.NET Core 10 runtime**, then continue.
+(<https://learn.microsoft.com/dotnet/core/install/linux>) and install the **ASP.NET Core 10 runtime, 10.0.16 or newer**, then continue.
+Older 10.0 runtimes have a login security hole (decision 029); `sudo apt update && sudo apt -y upgrade` keeps it current.
 
 Firewall (allow SSH **first**, or you lock yourself out):
 
