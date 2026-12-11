@@ -321,3 +321,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Many manual copy-paste steps (about an hour). No automation for repeat deployments beyond the short "Updating the site" block. `apt` may not offer the .NET 10 runtime on every Ubuntu release; the runbook says how to detect that and where to get it instead.
 - **Revisit if:** You deploy often (add a deploy script or CI) or move to containers / a managed platform.
 - **Learn more:** `docs/LAUNCH.md`, `deploy/nginx.conf`, `docs/SECURITY.md`.
+
+## 025 – Update Microsoft packages to 10.0.16 to fix two Identity security holes
+- **Date:** 2026-12-11
+- **Status:** Accepted
+- **Context:** The build warned that the login library (ASP.NET Core Identity) 10.0.13 has two known security holes, both fixed in 10.0.16. The serious one (HIGH, GHSA-fq9x-gv3c-8fxr) lets anyone send a specially crafted email/username to the login page and make the server burn CPU (a "denial of service"). This applies to us: `/admin/login` is public, and Identity tidies up ("normalizes") the typed email before checking it. The other (moderate, GHSA-47j5-f64q-w7xc) is about passkeys, which we don't use (we use password + authenticator-app code), so it doesn't affect us in practice.
+- **Options considered:** A – update only the Identity package / B – update every Microsoft 10.0.x package together / C – ignore the warnings until after launch.
+- **Decision:** B. Identity, EF Core Design, EF Core InMemory and Mvc.Testing all moved to 10.0.16. Npgsql stays at 10.0.3 (it is a different vendor's package and works with any EF Core 10.0.x).
+- **Why:** Patch releases (the last number) contain only fixes, so the risk is low. Keeping all Microsoft packages on the same number avoids mixing versions. The build is clean and all tests still pass.
+- **Trade-offs:** None in code. But the server matters too: both holes are also in the ASP.NET Core runtime installed on the machine, so the server must run runtime **10.0.16 or newer** (`dotnet --list-runtimes`; update with `sudo apt update && sudo apt upgrade`).
+- **Revisit if:** The build shows a new NU1902/NU1903 warning. That means another known security hole; update to the newest 10.0.x again.
+- **Learn more:** `src/CityGuide.Web/CityGuide.Web.csproj`, `tests/CityGuide.Tests/CityGuide.Tests.csproj`, glossary "NuGet package", "Normalization".
