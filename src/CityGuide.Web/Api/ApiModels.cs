@@ -37,7 +37,7 @@ public record PlaceDetail(
 public record PropertyCard(
     int Id, string Title, ListingPurpose Purpose, string PurposeText, PropertyType Type, string TypeText,
     decimal Price, string PriceText, int Size, int? Rooms, string Area, AdvertiserType Advertiser, string AdvertiserText,
-    bool IsVerified, bool IsFeatured, bool IsClosed, string? ClosedText, string? ThumbUrl, string Ago, string? WhatsAppLink);
+    bool IsVerified, bool IsFeatured, bool IsClosed, string? ClosedText, string? ThumbUrl, string Ago, string TelLink, string? WhatsAppLink);
 
 public record PropertyDetail(
     PropertyCard Card, int? Bathrooms, int? Floor, string? FinishingText, string? Description, string? MapUrl,
@@ -112,7 +112,7 @@ public class ApiMapper(CityClock clock, FeatureService features, Microsoft.Exten
             p.Id, p.Title, p.Purpose, p.Purpose.Ar(), p.Type, p.Type.Ar(), p.Price, Fmt.Price(p), p.Size, p.Rooms,
             p.Area?.Name ?? "", p.AdvertiserType, p.AdvertiserType.Ar(), p.IsVerified, p.IsFeatured, closed,
             closed ? p.Purpose.ClosedText() : null, img is null ? null : ImageStore.ThumbUrl(img.FileName),
-            Fmt.Ago(p.PublishedAt ?? p.CreatedAt, clock.UtcNow),
+            Fmt.Ago(p.PublishedAt ?? p.CreatedAt, clock.UtcNow), Phone.TelLink(p.AdvertiserPhone),
             Phone.WhatsAppLink(p.AdvertiserPhone, $"السلام عليكم، بخصوص إعلان {p.Title} على {site.Value.SiteName}"));
     }
 

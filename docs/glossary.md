@@ -52,6 +52,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A header that tells browsers to use HTTPS only for this site from now on, so nobody can downgrade a visit to plain HTTP.
 **In this project:** Sent by `app.UseHsts()` in production (`Program.cs`); certbot sets up the HTTPS itself.
 
+### Hydration
+**What it is:** After the server sends finished HTML, the browser loads the page's JavaScript and React "attaches" to that HTML so buttons and menus start working, without drawing the page again.
+**In this project:** Every page of `frontend/`: the HTML comes from the Worker, then React hydrates it (decision 030).
+
 ### In-memory database
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.
 **In this project:** Used only in Development when `Database:InMemory=true` (decision 002).
@@ -63,6 +67,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Load test
 **What it is:** A program that pretends to be many visitors at once and measures how fast the site answers and how much CPU and RAM it uses.
 **In this project:** Used on 2026-12-09 to compare the current Razor pages with a JSON API on one CPU core (500 simulated users; no code kept in the repo).
+
+### Loader (React Router)
+**What it is:** A function exported by a page file that runs on the server before the page is drawn and returns the data the page needs. The page component receives it as `loaderData`.
+**In this project:** `frontend/app/routes/home.tsx` loads `/api/v1/home`; `root.tsx` loads the site settings for every page (decision 031).
 
 ### Memory cache (IMemoryCache)
 **What it is:** A key-value store inside the running app's RAM where entries expire after a set time and vanish on restart.
@@ -140,6 +148,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** The 6-digit code an authenticator app shows, recomputed every 30 seconds from a secret key shared once (by QR code) and the current time. Server and phone both compute it, so nothing is sent to your phone.
 **In this project:** Admin 2-step login; the phone's clock must be correct (decision 019).
 
+### Worker (Cloudflare) and Wrangler
+**What it is:** A Worker is a small program that runs on Cloudflare's servers worldwide, close to each visitor, and answers web requests. Wrangler is Cloudflare's command-line tool to run, configure and upload Workers.
+**In this project:** `frontend/` is one Worker (`cityguide-frontend`), configured in `frontend/wrangler.jsonc` (decisions 026, 030).
+
 ### Uptime monitor
 **What it is:** An outside service that calls your site every few minutes and emails or messages you when it stops answering.
 **In this project:** Pointed at `/healthz`; setup steps are in `docs/SECURITY.md`.
@@ -147,6 +159,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### User-Agent
 **What it is:** A request header where the browser or program names itself (for example `Mozilla/5.0 ... Chrome` or `python-requests/2.31`). Easy to fake, so it only catches lazy bots.
 **In this project:** `BotFilterMiddleware` rejects empty or default scraper-library values and always allows search engines and WhatsApp previews (decision 010).
+
+### Vite
+**What it is:** The tool that runs the frontend during development (live reload when you save) and bundles it for production. React Router and Cloudflare plug into it.
+**In this project:** `frontend/vite.config.ts`; `npm run dev` and `npm run build` (decision 030).
 
 ### Web app manifest
 **What it is:** A small JSON file (`/site.webmanifest`) that tells a phone how to treat the site when added to the home screen: name, icons, colours, and whether to open without the browser bar (`display: standalone`).

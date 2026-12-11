@@ -1,0 +1,128 @@
+import { useEffect } from "react";
+import {
+  isRouteErrorResponse,
+  Link,
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  useMatches,
+  useRouteLoaderData,
+} from "react-router";
+
+import type { Route } from "./+types/root";
+import { BottomNav, SiteFooter, SiteHeader } from "./components/SiteChrome";
+import { apiGet } from "./lib/api.server";
+import type { SiteInfo } from "./lib/types";
+import siteCss from "./styles/site.css?url";
+
+/** Each route may export `handle = { nav: "home" }` to mark its menu item as the current page. */
+export type RouteHandle = { nav?: string };
+
+/** Site name, contact and feature switches for every page; `baseUrl` is the public address used in SEO tags. */
+export async function loader({ request }: Route.LoaderArgs) {
+  const site = await apiGet<SiteInfo>(request, "/api/v1/site");
+  const baseUrl = site.baseUrl ?? new URL(request.url).origin;
+  return { site, baseUrl };
+}
+
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "icon", href: "/favicon.ico", sizes: "any" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  { rel: "manifest", href: "/site.webmanifest" },
+  { rel: "preconnect", href: "https://fonts.googleapis.com" },
+  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+  { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" },
+  { rel: "stylesheet", href: siteCss },
+];
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  // The root loader's data is missing when it failed (for example the API is down); the error page then
+  // shows a plain header without the menu.
+  const data = useRouteLoaderData<typeof loader>("root");
+  const nav = useMatches()
+    .map((m) => (m.handle as RouteHandle | undefined)?.nav)
+    .filter(Boolean)
+    .at(-1);
+
+  useCloseMoreMenus();
+
+  return (
+    <html lang="ar" dir="rtl">
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#0B7A83" />
+        <Meta />
+        <Links />
+      </head>
+      <body>
+        {data && <SiteHeader site={data.site} nav={nav} />}
+        <main className="wrap">{children}</main>
+        {data && <SiteFooter site={data.site} />}
+        {data && <BottomNav site={data.site} nav={nav} />}
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+export default function App() {
+  return <Outlet />;
+}
+
+/** "More" menus (<details class="more">) close when tapping elsewhere or pressing Escape (was in site.js). */
+function useCloseMoreMenus() {
+  useEffect(() => {
+    const closeAll = (except?: EventTarget | null) =>
+      document.querySelectorAll("details.more[open]").forEach((d) => {
+        if (!(except instanceof Node && d.contains(except))) d.removeAttribute("open");
+      });
+    const onClick = (e: MouseEvent) => closeAll(e.target);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeAll();
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  let title = "حصلت مشكلة";
+  let details = "جرّب تاني بعد شوية.";
+  let stack: string | undefined;
+
+  if (isRouteErrorResponse(error) && error.status === 404) {
+    title = "الصفحة دي مش موجودة";
+    details = "ممكن تكون اتشالت أو الرابط فيه غلطة.";
+  } else if (isRouteErrorResponse(error) && error.status === 429) {
+    title = "طلبات كتير في وقت قصير";
+    details = "استنى شوية وجرّب تاني.";
+  } else if (import.meta.env.DEV && error instanceof Error) {
+    details = error.message;
+    stack = error.stack;
+  }
+
+  return (
+    <div className="page">
+      <section className="card pad stack" style={{ textAlign: "center" }}>
+        <title>{title}</title>
+        <h1>{title}</h1>
+        <p>{details}</p>
+        <p>
+          <Link to="/">الرئيسية</Link>
+        </p>
+        {stack && (
+          <pre style={{ textAlign: "left", direction: "ltr", overflowX: "auto" }}>
+            <code>{stack}</code>
+          </pre>
+        )}
+      </section>
+    </div>
+  );
+}

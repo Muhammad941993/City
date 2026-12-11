@@ -32,6 +32,7 @@ src/CityGuide.Web/
   Services/    search/filtering, image store, moderation, feature switches, site settings, suggestions, rate limits, security middleware, Turnstile
   Pages/       public pages + Admin/ (review queue, action log, places, bulk import, properties, categories & districts, suggestions, settings, 2-step login)
 tests/CityGuide.Tests/   xUnit tests (rules, search, moderation, images, security, paging, suggestions, place import, 2-step login)
+frontend/    new React Router + TypeScript frontend for Cloudflare Workers (decision 026); see frontend/README.md
 deploy/      systemd units (app, nightly backup), backup script, nginx config, environment file example
 docs/        decisions.md (why things are the way they are), glossary.md, SECURITY.md (launch checklist)
 ```

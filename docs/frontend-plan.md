@@ -45,6 +45,14 @@ Turnstile passed through the Worker. Admin endpoints are built with Phase 4.
 - Tests: xUnit tests for each endpoint (same style as today).
 
 ## Phase 2 – Frontend skeleton (M)
+
+**Status 2026-12-11:** done locally (decisions 030, 031): `frontend/` project, API client and types, layout,
+icons, cards, home page. It matches the Razor home page on desktop and phone, with and without properties.
+Not done: the test copy on `*.workers.dev`. It needs `npx wrangler login` (yours), and the live server must
+first run the new .NET version with `api.<domain>` and `Frontend__Secret` set.
+Open for Phase 3: uploaded images (`/uploads/...`) and `/site.webmanifest` are served by the .NET app; the
+Worker must pass these through (or point to the API address) before pages with photos move over.
+
 - `frontend/`: React Router 8 + Cloudflare template, TypeScript strict, Arabic RTL layout.
 - Reuse the current `site.css` as is (hand-written CSS, no UI library) so the look doesn't change.
 - Deploy a preview to a `*.workers.dev` address; nothing public changes yet.

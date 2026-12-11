@@ -375,3 +375,25 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** None in code. But the server matters too: both holes are also in the ASP.NET Core runtime installed on the machine, so the server must run runtime **10.0.16 or newer** (`dotnet --list-runtimes`; update with `sudo apt update && sudo apt upgrade`).
 - **Revisit if:** The build shows a new NU1902/NU1903 warning. That means another known security hole; update to the newest 10.0.x again.
 - **Learn more:** `src/CityGuide.Web/CityGuide.Web.csproj`, `tests/CityGuide.Tests/CityGuide.Tests.csproj`, glossary "NuGet package", "Normalization".
+
+## 030 – Frontend project setup: Cloudflare's React Router template, npm, the existing CSS, Vitest
+- **Date:** 2026-12-11
+- **Status:** Accepted
+- **Context:** Phase 2 of `docs/frontend-plan.md`: a working skeleton of the new frontend, with the home page end to end.
+- **Options considered:** Template: A – Cloudflare's official React Router template (`npm create cloudflare`) / B – set up Vite + React Router by hand. Styling: A – reuse `site.css` as is / B – the template's Tailwind. Package manager: npm / pnpm. Tests: Vitest / none yet.
+- **Decision:** Cloudflare's template in `frontend/`, with Tailwind and the demo page removed. `site.css` is copied in unchanged, so both sites look the same (checked side by side, desktop and phone). npm, because most guides use it. TypeScript types for the API are generated from `/openapi/v1.json` (`npm run api:types`) and committed. Vitest for unit tests. Icons, header, footer, bottom bar and the place/property cards were ported from the Razor files one-to-one.
+- **Why:** The template already wires the Worker, the Vite build and server rendering correctly for Cloudflare. Rewriting the CSS would change the look and slow the move down for no gain. Committing the generated types means building never needs the API running.
+- **Trade-offs:** Two copies of `site.css` until the Razor pages are removed (Phase 5): a style change before then must be made in both. pnpm would install faster.
+- **Revisit if:** The styles start to drift between the two copies, or the CSS becomes hard to manage as React components grow.
+- **Learn more:** `frontend/README.md`; glossary "Worker (Cloudflare)", "Loader", "Hydration", "Vite".
+
+## 031 – How the Worker calls the API: server-only module, forwarded visitor details, strict JSON numbers
+- **Date:** 2026-12-11
+- **Status:** Accepted
+- **Context:** Every page loads its data from the .NET API inside the Worker, and the API must still see the real visitor (decision 027).
+- **Options considered:** A – one server-only helper (`app/lib/api.server.ts`) that every loader uses / B – fetch in each page / C – call the API from the browser.
+- **Decision:** A. It reads `API_URL` and the `FRONTEND_KEY` secret from the Worker's environment, and sends the key, the visitor's IP (Cloudflare's `CF-Connecting-IP`), their User-Agent and only the `cg.votes` cookie (never the admin or other cookies). API answers map to the same page answers: 404 → 404, 403 (bot filter) → 403, 429 → 429, anything else → error page. The API now writes numbers only as JSON numbers (`NumberHandling.Strict`), so the generated types say `number`, and property cards also carry `telLink`.
+- **Why:** One place for the secret and the forwarding rules; the `.server` file name keeps the key out of browser code (checked in the build output). Calling from the browser would expose the key.
+- **Trade-offs:** Each page view is one or two extra server-to-server calls (Worker → API). The API no longer accepts numbers sent as text; nothing used that.
+- **Revisit if:** Pages make many API calls each (combine them into one endpoint), or the API gets other clients.
+- **Learn more:** `frontend/app/lib/api.server.ts`, `frontend/app/lib/api-headers.ts` and its tests.
