@@ -59,10 +59,10 @@ first run the new .NET version with `api.<domain>` and `Frontend__Secret` set.
 1. ✅ Layout, home, emergency numbers (Phase 2)
 2. ✅ Directory, category, place details (with JSON-LD, canonical, noindex rules), 2026-12-12. The place page's
    "report a mistake / remove my number" form moves to step 5 with the other forms.
-3. Search with category chips and paging
+3. ✅ Search with category chips and paging (`routes/search.tsx`), 2026-12-12
 4. Suggestions (vote, add)
 5. Add place / add property forms (Turnstile), submitted page
-6. Properties list and details, about, policy, 404
+6. ✅ Properties list and details, about, policy, 404 (the 404 page is the root error page), 2026-12-12. The listing "report a problem" form moves to step 5
 - ✅ `/uploads/...`, `sitemap.xml`, `robots.txt`, `site.webmanifest`: the Worker passes them through (decision 033).
 - Razor pages are frozen (decision 032): they are only the reference for porting.
 

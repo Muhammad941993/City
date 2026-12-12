@@ -6,4 +6,9 @@ export default [
   route("directory", "routes/directory.tsx"),
   route("directory/:slug", "routes/category.tsx"),
   route("places/:id", "routes/place.tsx"),
+  route("search", "routes/search.tsx"),
+  route("properties", "routes/properties.tsx"),
+  route("properties/:id", "routes/property.tsx"),
+  route("about", "routes/about.tsx"),
+  route("policy", "routes/policy.tsx"),
 ] satisfies RouteConfig;

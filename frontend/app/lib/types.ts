@@ -11,3 +11,6 @@ export type PlaceCard = S["PlaceCard"];
 export type PropertyCard = S["PropertyCard"];
 export type CategoryPageResult = S["CategoryPageResult"];
 export type PlaceDetail = S["PlaceDetail"];
+export type SearchPageResult = S["SearchPageResult"];
+export type PropertyDetail = S["PropertyDetail"];
+export type AreaItem = S["AreaItem"];
