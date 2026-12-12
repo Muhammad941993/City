@@ -31,8 +31,8 @@ public record PlaceCard(
     bool IsVerified, string OpenState, string? Hours, string Icon, Tone Tone, string? ThumbUrl);
 
 public record PlaceDetail(
-    PlaceCard Card, string? CategorySlug, string? Address, string? MapUrl, string? Description,
-    List<ImageItem> Images, DateTime UpdatedAt, string JsonLd);
+    PlaceCard Card, string? CategorySlug, string? ParentCategory, string? Address, string? MapUrl, string? Description,
+    List<ImageItem> Images, DateTime UpdatedAt, string UpdatedText, string JsonLd);
 
 public record PropertyCard(
     int Id, string Title, ListingPurpose Purpose, string PurposeText, PropertyType Type, string TypeText,
@@ -99,8 +99,8 @@ public class ApiMapper(CityClock clock, FeatureService features, Microsoft.Exten
             WhatsAppLink = Phone.WhatsAppLink(p.WhatsApp ?? p.Phone, $"السلام عليكم، وصلت لرقمكم من {site.Value.SiteName}"),
         };
         return new PlaceDetail(
-            card, p.Category?.Parent?.Slug ?? p.Category?.Slug, p.Address, p.MapUrl, p.Description,
-            images.Select(i => Image(i.FileName)).ToList(), p.UpdatedAt,
+            card, p.Category?.Parent?.Slug ?? p.Category?.Slug, p.Category?.Parent?.Name, p.Address, p.MapUrl, p.Description,
+            images.Select(i => Image(i.FileName)).ToList(), p.UpdatedAt, Fmt.Date(clock.ToLocal(p.UpdatedAt)),
             Seo.PlaceJsonLd(p, baseUrl, p.Area?.Name, images.Count > 0 ? ImageStore.Url(images[0].FileName) : null));
     }
 

@@ -217,7 +217,8 @@ app.MapGet("/robots.txt", (IOptions<SiteOptions> site) =>
 
 app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<SiteOptions> site, FeatureService features) =>
 {
-    var baseUrl = site.Value.BaseUrl?.TrimEnd('/') ?? $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+    // Same rule as the pages: Site:BaseUrl when set (it must be the public frontend address), else this request's host.
+    var baseUrl = Seo.BaseUrl(site.Value, ctx.Request);
     var now = DateTime.UtcNow;
     var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     void Add(string path, DateTime? modified = null)

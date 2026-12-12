@@ -5,7 +5,8 @@ import { Emergency } from "~/components/Emergency";
 import { Icon } from "~/components/Icon";
 import { PropertyCard } from "~/components/PropertyCard";
 import { apiGet } from "~/lib/api.server";
-import { canonicalUrl, webSiteJsonLd } from "~/lib/seo";
+import { pageMeta } from "~/lib/meta";
+import { webSiteJsonLd } from "~/lib/seo";
 import type { HomePage } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "home" };
@@ -17,27 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export function meta({ matches, location }: Route.MetaArgs) {
   const root = matches[0].loaderData;
   if (!root) return [];
-  const { site, baseUrl } = root;
-  const description = site.features.properties
-    ? `${site.siteName}: أرقام المحلات والخدمات والطوارئ، وعقارات للبيع والإيجار من المالك مباشرة.`
-    : `${site.siteName}: أرقام المحلات والخدمات والطوارئ في مكان واحد.`;
-  const url = canonicalUrl(baseUrl, new URL(location.pathname + location.search, baseUrl));
-  return [
-    { title: site.siteName },
-    { name: "description", content: description },
-    { tagName: "link", rel: "canonical", href: url },
-    { property: "og:site_name", content: site.siteName },
-    { property: "og:title", content: site.siteName },
-    { property: "og:description", content: description },
-    { property: "og:url", content: url },
-    { property: "og:type", content: "website" },
-    { property: "og:locale", content: "ar_EG" },
-    { property: "og:image", content: `${baseUrl}/img/share.png` },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
-    { name: "twitter:card", content: "summary_large_image" },
-    { "script:ld+json": webSiteJsonLd(site.siteName, baseUrl) },
-  ];
+  return pageMeta({ ...root, location, jsonLd: webSiteJsonLd(root.site.siteName, root.baseUrl) });
 }
 
 export default function Home({ loaderData, matches }: Route.ComponentProps) {

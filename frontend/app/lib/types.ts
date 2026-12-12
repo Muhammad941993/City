@@ -9,3 +9,5 @@ export type HomePage = S["HomePage"];
 export type CategoryItem = S["CategoryItem"];
 export type PlaceCard = S["PlaceCard"];
 export type PropertyCard = S["PropertyCard"];
+export type CategoryPageResult = S["CategoryPageResult"];
+export type PlaceDetail = S["PlaceDetail"];

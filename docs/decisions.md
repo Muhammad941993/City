@@ -397,3 +397,25 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Each page view is one or two extra server-to-server calls (Worker → API). The API no longer accepts numbers sent as text; nothing used that.
 - **Revisit if:** Pages make many API calls each (combine them into one endpoint), or the API gets other clients.
 - **Learn more:** `frontend/app/lib/api.server.ts`, `frontend/app/lib/api-headers.ts` and its tests.
+
+## 032 – Razor pages are frozen; the next deploy is the new frontend + API
+- **Date:** 2026-12-12
+- **Status:** Asked user
+- **Context:** The Razor site is live. The owner said they will not deploy the Razor version again and there is no need to keep it working while the frontend is built.
+- **Options considered:** A – keep the Razor pages updated next to the new pages until the switch / B – freeze them: use them only as the reference for porting, then delete them in Phase 5.
+- **Decision:** B. New work goes into `frontend/` and the API only. Razor pages are not updated or compared anymore. Deleting them (Phase 5) still gets a short confirmation first because it is a large removal. The .NET API, business rules, admin login and tests keep working.
+- **Why:** Keeping two sites in sync doubles the work for a version that will never be deployed again.
+- **Trade-offs:** The next deployment must include everything at once (Worker, API, DNS changes), so it is bigger than small step-by-step releases. Until Phase 4 is done, the admin area exists only in the old Razor pages.
+- **Revisit if:** A fix is needed on the live site before the new version is ready.
+- **Learn more:** `docs/frontend-plan.md`.
+
+## 033 – Worker passes photos, manifest, robots.txt and sitemap through to the API
+- **Date:** 2026-12-12
+- **Status:** Accepted
+- **Context:** The new pages run on the Worker, but uploaded photos (`/uploads/...`), `/site.webmanifest`, `/robots.txt` and `/sitemap.xml` are produced by the .NET app. Visitors and search engines must keep finding them on the main domain.
+- **Options considered:** A – the Worker forwards these addresses to the API unchanged / B – give photos their own address (e.g. the API's or a storage bucket) and rewrite all links / C – rebuild manifest, robots and sitemap in TypeScript.
+- **Decision:** A, in `frontend/workers/app.ts` with the list in `app/lib/passthrough.ts` (GET/HEAD only, status and caching headers kept). The sitemap now always writes full addresses (it wrote `/...` when `Site:BaseUrl` was empty). In production `Site__BaseUrl` must be the public frontend address, not the API's.
+- **Why:** No duplicate logic, no link changes, and the photos keep their long cache headers (Cloudflare can cache them).
+- **Trade-offs:** Photos travel Cloudflare → server on a cache miss, so the server still serves them. Moving photos to cheap storage (R2) later would remove that load.
+- **Revisit if:** Photo traffic becomes a noticeable part of the server's work.
+- **Learn more:** Glossary "Pass-through (proxy)".

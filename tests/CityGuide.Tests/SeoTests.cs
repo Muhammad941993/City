@@ -130,6 +130,16 @@ public class SeoTests
     private static bool HasNoIndex(string html) => Regex.IsMatch(html, "<meta name=\"robots\" content=\"noindex\"");
 
     [Fact]
+    public async Task Sitemap_uses_full_addresses_even_without_a_configured_base_url()
+    {
+        await using var f = Create(); // Site:BaseUrl is "" in appsettings.json
+        var xml = await Client(f).GetStringAsync("/sitemap.xml");
+        var locs = Regex.Matches(xml, "<loc>([^<]*)</loc>").Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(locs);
+        Assert.All(locs, l => Assert.StartsWith("http://localhost/", l));
+    }
+
+    [Fact]
     public async Task Place_page_has_canonical_without_tracking_and_valid_structured_data()
     {
         await using var f = Create();

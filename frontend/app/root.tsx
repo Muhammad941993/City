@@ -18,7 +18,7 @@ import type { SiteInfo } from "./lib/types";
 import siteCss from "./styles/site.css?url";
 
 /** Each route may export `handle = { nav: "home" }` to mark its menu item as the current page. */
-export type RouteHandle = { nav?: string };
+export type RouteHandle = { nav?: string; bodyClass?: string };
 
 /** Site name, contact and feature switches for every page; `baseUrl` is the public address used in SEO tags. */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -42,8 +42,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // The root loader's data is missing when it failed (for example the API is down); the error page then
   // shows a plain header without the menu.
   const data = useRouteLoaderData<typeof loader>("root");
-  const nav = useMatches()
-    .map((m) => (m.handle as RouteHandle | undefined)?.nav)
+  const handles = useMatches().map((m) => m.handle as RouteHandle | undefined);
+  const bodyClass = handles.map((h) => h?.bodyClass).filter(Boolean).at(-1);
+  const nav = handles
+    .map((h) => h?.nav)
     .filter(Boolean)
     .at(-1);
 
@@ -58,7 +60,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body>
+      <body className={bodyClass}>
         {data && <SiteHeader site={data.site} nav={nav} />}
         <main className="wrap">{children}</main>
         {data && <SiteFooter site={data.site} />}

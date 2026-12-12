@@ -50,21 +50,21 @@ Turnstile passed through the Worker. Admin endpoints are built with Phase 4.
 icons, cards, home page. It matches the Razor home page on desktop and phone, with and without properties.
 Not done: the test copy on `*.workers.dev`. It needs `npx wrangler login` (yours), and the live server must
 first run the new .NET version with `api.<domain>` and `Frontend__Secret` set.
-Open for Phase 3: uploaded images (`/uploads/...`) and `/site.webmanifest` are served by the .NET app; the
-Worker must pass these through (or point to the API address) before pages with photos move over.
 
 - `frontend/`: React Router 8 + Cloudflare template, TypeScript strict, Arabic RTL layout.
 - Reuse the current `site.css` as is (hand-written CSS, no UI library) so the look doesn't change.
 - Deploy a preview to a `*.workers.dev` address; nothing public changes yet.
 
 ## Phase 3 – Public pages, one group at a time (L, several sessions)
-1. Layout, home, emergency numbers
-2. Directory, category, place details (with JSON-LD, canonical, noindex rules)
+1. ✅ Layout, home, emergency numbers (Phase 2)
+2. ✅ Directory, category, place details (with JSON-LD, canonical, noindex rules), 2026-12-12. The place page's
+   "report a mistake / remove my number" form moves to step 5 with the other forms.
 3. Search with category chips and paging
 4. Suggestions (vote, add)
 5. Add place / add property forms (Turnstile), submitted page
 6. Properties list and details, about, policy, 404
-- `sitemap.xml`, `robots.txt`, `site.webmanifest`: the Worker passes them through from the API.
+- ✅ `/uploads/...`, `sitemap.xml`, `robots.txt`, `site.webmanifest`: the Worker passes them through (decision 033).
+- Razor pages are frozen (decision 032): they are only the reference for porting.
 
 ## Phase 4 – Admin area (L)
 - Login + 2-step code, review queue, places, properties, import (preview/confirm), taxonomy,

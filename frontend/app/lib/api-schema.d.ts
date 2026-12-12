@@ -652,12 +652,14 @@ export interface components {
         PlaceDetail: {
             card: components["schemas"]["PlaceCard"];
             categorySlug: null | string;
+            parentCategory: null | string;
             address: null | string;
             mapUrl: null | string;
             description: null | string;
             images: components["schemas"]["ImageItem"][];
             /** Format: date-time */
             updatedAt: string;
+            updatedText: string;
             jsonLd: string;
         };
         PropertyCard: {

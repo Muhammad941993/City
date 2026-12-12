@@ -112,6 +112,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** Code that runs before and after every Razor Page handler, so one rule can apply to many pages at once.
 **In this project:** `FeaturePageFilter` returns 404 for pages of a switched-off feature (decision 003).
 
+### Pass-through (proxy)
+**What it is:** When a server receives a request it does not handle itself, asks another server for the answer, and hands that answer back unchanged. The visitor only ever sees the first server's address.
+**In this project:** The Worker forwards `/uploads/...`, `/site.webmanifest`, `/robots.txt` and `/sitemap.xml` to the .NET app (decision 033).
+
 ### pg_dump
 **What it is:** PostgreSQL's built-in tool that writes the whole database out as a text file of SQL commands; replaying that file (with `psql`) rebuilds the database.
 **In this project:** Run nightly by `deploy/backup.sh` (decision 020).
