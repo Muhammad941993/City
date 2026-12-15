@@ -154,6 +154,92 @@ public class ApiTests
         await JsonAsync(b, "/api/v1/search?q=test"); // another visitor through the same Worker is not blocked
     }
 
+    [Fact]
+    public async Task Overall_limit_also_counts_each_visitor_separately_behind_the_frontend()
+    {
+        await using var f = Create(("Frontend:Secret", Secret), ("RateLimits:GlobalPerMinute", "3"));
+        var a = Client(f, Secret, "198.51.100.1");
+        var b = Client(f, Secret, "2001:db8::9");
+
+        for (var i = 0; i < 3; i++) await JsonAsync(a, "/api/v1/home");
+        var limited = await a.GetAsync("/api/v1/site");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("application/json", limited.Content.Headers.ContentType?.MediaType);
+        Assert.True(limited.Headers.Contains("Retry-After"));
+
+        for (var i = 0; i < 3; i++) await JsonAsync(b, "/api/v1/home");
+    }
+
+    [Fact]
+    public async Task A_forged_visitor_ip_cannot_get_a_fresh_bucket()
+    {
+        // Rotating X-Visitor-IP without the key must not escape the limit: the API refuses the call outright.
+        await using var f = Create(("Frontend:Secret", Secret), ("RateLimits:GlobalPerMinute", "2"));
+        for (var i = 0; i < 5; i++)
+        {
+            var r = await Client(f, null, $"198.51.100.{i + 10}").GetAsync("/api/v1/home");
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        }
+    }
+
+    // ---------- SmarterASP.NET: no nginx in front (decision 041) ----------
+
+    [Fact]
+    public async Task Api_only_host_serves_the_worker_addresses_and_hides_the_old_pages()
+    {
+        await using var f = Create(("Frontend:Secret", Secret), ("Frontend:ApiOnly", "true"));
+        var worker = Client(f, Secret, "198.51.100.1");
+        var visitor = Client(f);
+
+        var api = await worker.GetAsync("/api/v1/site");
+        Assert.Equal(HttpStatusCode.OK, api.StatusCode);
+        Assert.Contains("noindex", api.Headers.GetValues("X-Robots-Tag").Single());
+
+        foreach (var path in new[] { "/healthz", "/robots.txt", "/sitemap.xml", "/site.webmanifest" })
+            Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(path)).StatusCode);
+
+        foreach (var path in new[] { "/", "/directory", "/places/add", "/admin/login", "/css/site.css", "/Error" })
+        {
+            var r = await visitor.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+            Assert.Contains("noindex", r.Headers.GetValues("X-Robots-Tag").Single());
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/v1/site")).StatusCode); // still needs the key
+    }
+
+    [Fact]
+    public async Task Without_api_only_the_old_pages_still_work()
+    {
+        await using var f = Create(("Frontend:Secret", Secret));
+        Assert.Equal(HttpStatusCode.OK, (await Client(f).GetAsync("/directory")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/site", true)]
+    [InlineData("/uploads/a.webp", true)]
+    [InlineData("/healthz", true)]
+    [InlineData("/ROBOTS.TXT", true)]
+    [InlineData("/apix", false)]
+    [InlineData("/uploadsx/a.webp", false)]
+    [InlineData("/sitemap.xml.bak", false)]
+    [InlineData("/", false)]
+    public void Api_host_allow_list(string path, bool allowed) => Assert.Equal(allowed, ApiHostFilter.IsAllowed(path));
+
+    [Fact]
+    public async Task Forged_forwarded_for_cannot_dodge_the_limits_when_nothing_in_front_sets_it()
+    {
+        await using var f = Create(("ReverseProxy:TrustForwardedHeaders", "false"), ("RateLimits:GlobalPerMinute", "3"));
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 6; i++)
+        {
+            var c = Client(f);
+            c.DefaultRequestHeaders.Add("X-Forwarded-For", $"198.51.100.{i + 1}"); // a new "address" every time
+            codes.Add((await c.GetAsync("/about")).StatusCode);
+        }
+        Assert.Contains(HttpStatusCode.TooManyRequests, codes);
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData("", false)]

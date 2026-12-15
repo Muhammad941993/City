@@ -14,15 +14,20 @@ import {
 import type { Route } from "./+types/root";
 import { BottomNav, SiteFooter, SiteHeader } from "./components/SiteChrome";
 import { apiGet } from "./lib/api.server";
+import { createSiteCache, needsFreshSiteInfo } from "./lib/site-cache";
 import type { SiteInfo } from "./lib/types";
 import siteCss from "./styles/site.css?url";
 
 /** Each route may export `handle = { nav: "home" }` to mark its menu item as the current page. */
 export type RouteHandle = { nav?: string; bodyClass?: string };
 
+/** One copy per Worker instance, reused for a minute (decision 039). */
+const siteCache = createSiteCache<SiteInfo>();
+
 /** Site name, contact and feature switches for every page; `baseUrl` is the public address used in SEO tags. */
 export async function loader({ request }: Route.LoaderArgs) {
-  const site = await apiGet<SiteInfo>(request, "/api/v1/site");
+  const fresh = needsFreshSiteInfo(new URL(request.url).pathname);
+  const site = await siteCache.get(() => apiGet<SiteInfo>(request, "/api/v1/site"), fresh);
   const baseUrl = site.baseUrl ?? new URL(request.url).origin;
   return { site, baseUrl };
 }

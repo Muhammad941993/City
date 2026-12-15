@@ -77,6 +77,14 @@ server yet: that happens in Phase 5.
   suggestions, settings, action log, security page.
 
 ## Phase 5 – Switch over (M)
-- DNS: `yourcity.com` → Worker, `api.yourcity.com` → server. nginx config updated.
+
+**Status 2026-12-15: code ready, waiting for the owner's deploy steps.** Hosting: Cloudflare Worker for the pages,
+**SmarterASP.NET** (IIS) for the API, Azure PostgreSQL (decision 041, asked user). Done in code: security headers + CSP nonce in
+the Worker (040), the site-info cache that halves API calls per page (039), the API-only host mode and the forwarded-header switch
+for IIS (041), `web.config`, the switch by Worker route (042), and a smoke-test script (`frontend/scripts/smoke.mjs`). All tests
+pass (257 .NET, 33 frontend), and the full site was checked locally through the built Worker. **The step-by-step runbook is
+`docs/SWITCHOVER.md`.** Not done: everything on SmarterASP.NET and Cloudflare (needs the owner's accounts), and the Razor removal.
+
+- DNS: `yourcity.com` → Worker (route), `api.yourcity.com` → SmarterASP.NET. (No nginx on IIS; see decision 041.)
 - Check SEO (Search Console, Rich Results Test), speed on a real phone, Workers CPU time.
 - Remove the Razor pages after a quiet week; the API keeps `/healthz`.

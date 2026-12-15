@@ -474,3 +474,47 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** The import file is in memory on a single server (a restart or a second server loses the preview; the admin just uploads again). Uploads pass browser → Worker → API (2 MB limit, checked in both places by the API).
 - **Revisit if:** The site runs on more than one API server (then keep the preview file in the database or storage).
 - **Learn more:** Glossary "Preview token", "Resource route (React Router)"; `tests/CityGuide.Tests/AdminSiteApiTests.cs`, `AdminTaxonomySecurityTests.cs`, `AdminImportApiTests.cs`.
+
+## 039 – The Worker keeps the site info for one minute
+- **Date:** 2026-12-15
+- **Status:** Accepted
+- **Context:** Every page asked the API twice: once for the site info (name, contact, feature switches) and once for the page itself. That halves how many pages one IP address may open before the API's per-IP limit (100 per minute) answers 429, which hurts many mobile users who share one address.
+- **Options considered:** A – keep a copy of the site info in the Worker's memory for 60 seconds / B – exclude `/api/v1/site` from the API's limits / C – raise the API limit.
+- **Decision:** A (`frontend/app/lib/site-cache.ts`). Admin pages always read it fresh. Failures are never kept, and visitors arriving together share one API call.
+- **Why:** Halves the API calls per page and makes pages faster, without weakening any limit.
+- **Trade-offs:** A change in `/admin/settings` shows on public pages after up to one minute.
+- **Revisit if:** The site info ever depends on the visitor.
+- **Learn more:** Glossary "Memory cache", "Rate limiting".
+
+## 040 – Security headers and a per-response script nonce in the Worker
+- **Date:** 2026-12-15
+- **Status:** Accepted
+- **Context:** The Worker's pages had no security headers. The Razor site had a Content-Security-Policy, anti-framing, nosniff and no-store on admin pages. React Router writes inline scripts that differ on every page, so the Razor CSP's single fixed hash cannot work.
+- **Options considered:** A – a fresh random nonce per response, passed to `<ServerRouter nonce>` / B – allow `'unsafe-inline'` scripts / C – no CSP.
+- **Decision:** A (`frontend/app/entry.server.tsx`, `app/lib/security-headers.ts`). Same rules as Razor, plus `blob:` images for the photo previews in the forms. Razor's CSP left that out, so its previews were probably blocked. The CSP is off in development, where Vite injects its own scripts.
+- **Why:** Keeps the same protection the Razor site had. Only scripts the Worker wrote itself can run.
+- **Trade-offs:** A custom `entry.server.tsx` to keep in step with React Router upgrades.
+- **Revisit if:** A third-party script is added (its domain must be added to `script-src`).
+- **Learn more:** Glossary "Content-Security-Policy (CSP)", "Nonce"; `frontend/scripts/smoke.mjs` checks every page.
+
+## 041 – The API runs on SmarterASP.NET (IIS): the app guards the API host itself
+- **Date:** 2026-12-15
+- **Status:** Asked user
+- **Context:** The owner chose SmarterASP.NET (Windows, IIS shared hosting) for the .NET API, and Cloudflare Workers for the pages. The existing runbook assumed a Linux server with nginx in front, and nginx did three jobs: hide the old pages, limit request sizes, and set a trustworthy X-Forwarded-For.
+- **Options considered:** A – SmarterASP.NET, with those jobs moved into the app and `web.config` / B – keep the Linux VPS plan (`docs/LAUNCH.md`).
+- **Decision:** A. `Frontend:ApiOnly=true` makes the app answer only the API, photos, sitemap, robots.txt, manifest and `/healthz` (`Api/ApiHostFilter.cs`). `ReverseProxy:TrustForwardedHeaders=false` stops visitors faking their address with X-Forwarded-For. `web.config` raises IIS's upload cap to 100 MB, while each endpoint still sets its own smaller limit. Secrets go in `appsettings.Production.json`, which lives only on the server.
+- **Why:** The owner already has the hosting account. Everything that protects the API stays in the .NET code, where it's tested.
+- **Trade-offs:** No nginx layer in front of the API, so limits rely on the app and Cloudflare. Shared hosting can idle the app (uptime pings keep it awake). The app must reach Azure PostgreSQL over port 5432 from SmarterASP.NET, which isn't verified yet.
+- **Revisit if:** SmarterASP.NET blocks the outgoing database connection, or the site outgrows shared hosting.
+- **Learn more:** `docs/SWITCHOVER.md`; tests in `tests/CityGuide.Tests/ApiTests.cs` ("SmarterASP.NET" section); glossary "IIS", "X-Forwarded-For".
+
+## 042 – Switch with a Worker route, not by moving DNS
+- **Date:** 2026-12-15
+- **Status:** Accepted
+- **Context:** Phase 5 must move `example.com` from the old site to the Worker, with a quick way back.
+- **Options considered:** A – a Worker **route** `example.com/*` on the existing proxied DNS record / B – a Worker **custom domain** (the DNS record is replaced by the Worker) / C – change the A record.
+- **Decision:** A (`routes` in `frontend/wrangler.jsonc`, commented until the switch). The API gets its own name, `api.example.com`, proxied by Cloudflare with SSL Full (strict).
+- **Why:** Adding or deleting a route takes seconds and needs no DNS wait, so rollback is one click. The old site's DNS record stays untouched until the Razor pages are removed.
+- **Trade-offs:** The main domain needs a proxied DNS record even though the Worker answers everything.
+- **Revisit if:** The old site is gone for good. A custom domain is then slightly simpler.
+- **Learn more:** Glossary "Worker route"; `docs/SWITCHOVER.md` steps 6 and Rollback.

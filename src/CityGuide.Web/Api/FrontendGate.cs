@@ -13,6 +13,12 @@ public class FrontendOptions
     /// </summary>
     public string? Secret { get; set; }
 
+    /// <summary>
+    /// True once the Worker serves the pages: this app then answers only the API and the files the Worker passes
+    /// through (<see cref="ApiHostFilter"/>, decision 041). False keeps the old Razor pages reachable.
+    /// </summary>
+    public bool ApiOnly { get; set; }
+
     public const int MinSecretLength = 32;
 }
 

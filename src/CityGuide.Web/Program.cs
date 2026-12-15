@@ -122,23 +122,32 @@ builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Turnstile>();
 builder.Services.AddHostedService<ExpiryService>();
 
+// Behind nginx on a Linux server, nginx sets X-Forwarded-For and the app believes it. On SmarterASP.NET (IIS, decision 041)
+// nothing in front sets that header, so a visitor could write their own and dodge the per-IP limits: there,
+// ReverseProxy:TrustForwardedHeaders=false. The Worker's calls carry the visitor's address via FrontendGate either way.
+var trustForwarded = builder.Configuration.GetValue("ReverseProxy:TrustForwardedHeaders", true);
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
-    // Behind nginx on the VPS.
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 
-// Small request bodies by default; the photo-upload pages raise their own limit with [RequestSizeLimit].
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
+// Small request bodies by default; the photo-upload endpoints raise their own limit. Kestrel (Linux) and IIS (Windows).
+const long DefaultMaxBody = 2 * 1024 * 1024;
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = DefaultMaxBody);
+builder.Services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = DefaultMaxBody);
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
+if (trustForwarded)
+    app.UseForwardedHeaders();
 // Only our frontend may call /api; its requests carry the visitor's real IP (before the bot filter and rate limits).
 app.UseMiddleware<FrontendGate>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+// Once the Worker serves the pages, this app answers only the API and the files the Worker passes through.
+if (app.Services.GetRequiredService<IOptions<FrontendOptions>>().Value.ApiOnly)
+    app.UseMiddleware<ApiHostFilter>();
 
 if (StartupChecks.AdminPasswordProblem(app.Configuration["Admin:Password"], app.Environment.IsDevelopment()) is { } problem)
     throw new InvalidOperationException(problem);

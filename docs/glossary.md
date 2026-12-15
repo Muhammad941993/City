@@ -8,6 +8,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A function on a page's route file that runs on the server when a form on that page is submitted (the counterpart of a loader, which runs when the page is opened).
 **In this project:** `action` in `frontend/app/routes/suggestions.tsx` receives the form, calls the API, and redirects back. Decision 034.
 
+### app_offline.htm
+**What it is:** A file that, when placed in the root of an ASP.NET Core site on IIS, stops the app and shows the file's text instead, so the program files are not locked while you upload new ones. Delete it to start the app again.
+**In this project:** Every API upload to SmarterASP.NET (`docs/SWITCHOVER.md`, step 3).
+
 ### Audit log (admin action log)
 **What it is:** A permanent record of who did what and when, kept separate from the data that was changed so it survives deletions.
 **In this project:** The `AdminLog` table, written by `Services/AdminLog.cs` and shown at `/admin/log` (decision 023).
@@ -68,6 +72,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A cookie the browser sends with requests but hides from page scripts, so a script injected into a page cannot steal it.
 **In this project:** The admin login cookie (`cg.admin`) and the vote cookie. The Worker passes the admin cookie on without reading it. Decision 036.
 
+### IIS (Internet Information Services)
+**What it is:** Microsoft's web server on Windows. It starts the .NET app and passes requests to it; its settings for one site live in `web.config`.
+**In this project:** SmarterASP.NET runs the API on IIS (decision 041); `src/CityGuide.Web/web.config` raises the upload size cap.
+
 ### In-memory database
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.
 **In this project:** Used only in Development when `Database:InMemory=true` (decision 002).
@@ -103,6 +111,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### noindex
 **What it is:** A `<meta name="robots" content="noindex">` tag asking search engines not to list a page in results (visitors can still open it).
 **In this project:** Admin, search, add-forms and district-filtered category lists (decision 021).
+
+### Nonce (CSP)
+**What it is:** A random value made fresh for every page response. The CSP header names it, and only `<script>` tags carrying the same value may run, so a script injected by an attacker (who cannot guess it) is blocked.
+**In this project:** `frontend/app/entry.server.tsx` makes one per page and React Router puts it on its scripts (decision 040).
 
 ### Multipart form
 **What it is:** The way a browser sends a form that includes files (photos): the body is split into parts, one per field or file.
@@ -156,6 +168,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A long random password known only to two of your own programs, sent with each request to prove "this call is from my other program". Compared in constant time so attackers can't guess it letter by letter from response times.
 **In this project:** `Frontend:Secret`, sent by the Cloudflare Worker in `X-Frontend-Key` (`Api/FrontendGate.cs`, decision 027).
 
+### Smoke test
+**What it is:** A quick run over the main pages of a running site to check nothing is obviously broken (pages answer, headers are set), before deeper testing.
+**In this project:** `frontend/scripts/smoke.mjs`, run locally and after each deploy step (`docs/SWITCHOVER.md`).
+
 ### SPA (single-page app)
 **What it is:** A site where the server sends an almost empty HTML page plus JavaScript, and the browser builds the page from API data. Fast after the first load, but search engines first see an empty page.
 **In this project:** Being considered for a separate frontend; not suitable for the public SEO pages without SSR.
@@ -180,6 +196,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A Worker is a small program that runs on Cloudflare's servers worldwide, close to each visitor, and answers web requests. Wrangler is Cloudflare's command-line tool to run, configure and upload Workers.
 **In this project:** `frontend/` is one Worker (`cityguide-frontend`), configured in `frontend/wrangler.jsonc` (decisions 026, 030).
 
+### Worker route (Cloudflare)
+**What it is:** A rule "requests to `example.com/*` go to this Worker" on a domain that is already on Cloudflare. Deleting the route sends requests back to the normal server within seconds.
+**In this project:** How the site switches to the new frontend, and how to roll back (decision 042, `frontend/wrangler.jsonc`).
+
 ### Uptime monitor
 **What it is:** An outside service that calls your site every few minutes and emails or messages you when it stops answering.
 **In this project:** Pointed at `/healthz`; setup steps are in `docs/SECURITY.md`.
@@ -199,3 +219,7 @@ Terms used in this project, explained simply. Alphabetical.
 ### Web app manifest
 **What it is:** A small JSON file (`/site.webmanifest`) that tells a phone how to treat the site when added to the home screen: name, icons, colours, and whether to open without the browser bar (`display: standalone`).
 **In this project:** Generated by `Program.cs` so the name follows the city name set in `/admin/settings` (decision 021).
+
+### X-Forwarded-For
+**What it is:** A request header in which a proxy (nginx, Cloudflare) writes the visitor's real IP address. Anyone can send it too, so an app must only believe it when a trusted proxy in front sets it.
+**In this project:** Believed behind nginx; ignored on SmarterASP.NET (`ReverseProxy:TrustForwardedHeaders=false`, decision 041). The Worker uses its own `X-Visitor-IP` plus the shared key instead.

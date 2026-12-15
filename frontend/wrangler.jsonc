@@ -13,6 +13,11 @@
 		"API_URL": "https://api.example.com"
 	},
 	// FRONTEND_KEY is a secret: set it with `npx wrangler secret put FRONTEND_KEY`, never here.
+	// Switch-over (docs/SWITCHOVER.md, step 6): uncomment and put your domain. Until then the Worker only answers on
+	// its *.workers.dev test address. Removing the route again is the rollback.
+	// "routes": [
+	// 	{ "pattern": "example.com/*", "zone_name": "example.com" }
+	// ],
 	"observability": {
 		"enabled": true
 	},

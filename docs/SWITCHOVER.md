@@ -1,0 +1,196 @@
+# Switch-over runbook: Cloudflare Worker (pages) + SmarterASP.NET (API)
+
+Phase 5 of `docs/frontend-plan.md`. After this, visitors open `example.com`, which is answered by the **Cloudflare Worker**
+(the React pages). The Worker gets its data from the **.NET API at `api.example.com` on SmarterASP.NET**, and the API uses
+the **Azure PostgreSQL** database. Decisions 039 to 042 explain the choices.
+
+```
+Visitor ─> example.com  (Cloudflare Worker, route example.com/*)
+              │  server-to-server: X-Frontend-Key + X-Visitor-IP
+              ▼
+           api.example.com  (Cloudflare proxy, orange cloud) ─> SmarterASP.NET (IIS, .NET API)
+              ▼
+           Azure PostgreSQL (cityguidedb)
+```
+
+**How to use it:** do the steps in order. Each step ends with a **Check**, and you don't continue until it passes.
+Text in `CAPITALS` is yours to fill in. Replace `example.com` with your domain everywhere. Commands marked
+*(your PC)* run in PowerShell in the project folder.
+
+SmarterASP.NET's control panel changes now and then. If a menu name here doesn't match, look for the nearest equivalent,
+or ask their support with the sentence in quotes.
+
+---
+
+## 0. Before you start (once)
+
+| You need | Where |
+|---|---|
+| Frontend key | *(your PC)* `-join ((1..32) | % { '{0:x2}' -f (Get-Random -Max 256) })` prints 64 hex characters. Save it in your password manager. It goes in exactly two places: the API settings (step 2) and the Worker secret (step 4). |
+| Database login | The Azure PostgreSQL user and password the live site uses now. |
+| Turnstile keys | Cloudflare → Turnstile → your widget (site key + secret key). |
+| A backup | Azure keeps automatic backups (point-in-time restore, 7 days). Before step 3, note the time: if anything goes wrong with the data, you restore to that moment in Azure Portal → cityguidedb → **Restore**. |
+
+## 1. SmarterASP.NET: the site for the API
+
+1. Control panel → **Websites** → create a site (or use the one you have) for the API.
+2. Open the site's settings and check which **.NET / ASP.NET Core version** it supports.
+   - It lists **.NET 10**: use the normal publish in step 3.
+   - It doesn't: use the *self-contained* publish in step 3, which brings its own .NET 10 and works anyway.
+3. **Domain / bindings:** add `api.example.com` to the site. Note the site's **IP address** shown in the panel.
+4. **File Manager:** in the site root, create `App_Data\uploads` and `App_Data\keys`. Use the panel's **permissions**
+   option to give the site **write** access to `App_Data` (ask support for "write permission for the application
+   pool on App_Data" if you can't find it). Note the full path of the site root, like `h:\root\home\USER\www\SITE`.
+
+**Check:** the site exists, `api.example.com` is bound to it, and `App_Data` is writable.
+
+## 2. Settings file on the server (secrets live only here)
+
+1. Copy `deploy/smarterasp/appsettings.Production.example.json` to a new file named `appsettings.Production.json` on
+   your PC, **outside the project folder**.
+2. Fill it in:
+   - `ConnectionStrings:Default`: the Azure host, database, user and password. Keep `SSL Mode=Require`.
+   - `Site:BaseUrl`: `https://example.com`, the **main** domain, not the `api.` one. The sitemap and the canonical
+     links use this address.
+   - `Images:UploadPath` and `DataProtection:KeysPath`: the full paths of the two folders from step 1.
+     Double every backslash (`\\`) in JSON.
+   - `Turnstile`: both keys.
+   - `Frontend:Secret`: the frontend key from step 0. Leave `ApiOnly` **false** for now.
+   - `ReverseProxy:TrustForwardedHeaders`: keep **false** (nothing in front of IIS sets that header).
+   - `Admin:Password`: leave empty. The admin account already exists in the database.
+3. Upload it to the **site root** with File Manager.
+
+## 3. Database access and the first upload of the API
+
+1. **Azure Portal** → cityguidedb → **Networking** → add a firewall rule for SmarterASP.NET's **outgoing** IP address.
+   Ask their support: "What outgoing IP address does my site use to connect to an external PostgreSQL server on
+   port 5432?" Also ask them to confirm that outgoing connections to port 5432 are allowed on your plan.
+2. *(your PC)* run the tests and publish:
+
+```powershell
+dotnet test
+```
+
+```powershell
+dotnet publish src/CityGuide.Web -c Release -o publish
+```
+
+   If the site has no .NET 10 (step 1.2), publish self-contained instead:
+
+```powershell
+dotnet publish src/CityGuide.Web -c Release -r win-x64 --self-contained -o publish
+```
+
+3. Upload: put a file named `app_offline.htm` (any short text) in the site root first, which stops the app so its
+   files aren't locked. Upload **the contents** of the `publish` folder to the site root, then delete `app_offline.htm`.
+   - With Web Deploy / Visual Studio publish, **keep "remove additional files" off**, or exclude `App_Data`. Otherwise
+     it deletes the photos and keys.
+   - Never upload over `appsettings.Production.json`. It isn't in `publish`, so a normal upload leaves it alone.
+4. **Photos from the live site:** copy the existing `uploads` folder from the current host into `App_Data\uploads`.
+
+**Check:** `http://api.example.com/healthz` shows `ok`. If it shows `unavailable`, the database can't be reached (go back to 3.1).
+If the site doesn't start, set `stdoutLogEnabled="true"` in the server's `web.config`, load the page once, read
+`logs\stdout_*.log`, then set it back to `false`.
+
+## 4. Cloudflare: the API address, then the Worker on its test address
+
+1. **DNS** → add `A` record `api` → the SmarterASP IP from step 1.3, **DNS only (grey cloud)** for now.
+2. SmarterASP panel → **SSL** → issue the free **Let's Encrypt** certificate for `api.example.com`.
+3. Back in Cloudflare, switch the `api` record to **Proxied (orange cloud)**. Under **SSL/TLS**, the mode must be **Full (strict)**.
+4. *(your PC)* in `frontend/wrangler.jsonc`, set `"API_URL": "https://api.example.com"`. Then:
+
+```powershell
+cd frontend; npx wrangler login
+```
+
+```powershell
+npx wrangler secret put FRONTEND_KEY
+```
+
+   (Paste the frontend key from step 0 when it asks.)
+
+```powershell
+npm run deploy
+```
+
+   It prints the test address, like `https://cityguide-frontend.YOURNAME.workers.dev`.
+5. Cloudflare → **Turnstile** → your widget → **Hostnames**: add that `workers.dev` host for now, so the forms can be tested.
+
+**Check** *(your PC, in `frontend`)*: every line says PASS:
+
+```powershell
+node scripts/smoke.mjs https://cityguide-frontend.YOURNAME.workers.dev https://api.example.com
+```
+
+Then on your phone, open the `workers.dev` address: browse, search, open a place, log in to `/admin` (with the 2-step
+code), and send one test suggestion. Delete the test suggestion in `/admin/suggestions` afterwards.
+
+## 5. Rate limits (who protects what)
+
+| Layer | What it does | Where it's set |
+|---|---|---|
+| Cloudflare WAF rate limiting rule | First line, before the Worker even runs: blocks one address that hammers `/search` or `/directory`. | Dashboard → Security → WAF → **Rate limiting rules**: if *URI Path starts with* `/search` **or** `/directory`, 30 requests per 10 seconds per IP → **Block** for 10 seconds. (The free plan allows one rule.) |
+| Cloudflare Bot Fight Mode | Turns away known bad bots. | Security → Bots. |
+| .NET API (per visitor) | The real limits: 100 requests per minute overall, search 20 per minute, directory 40, forms 10 per hour, login 8 per 10 minutes. The Worker sends the visitor's address with the key, so each visitor has their own bucket (tested). | `RateLimits` in `appsettings.json`. Override a value in `appsettings.Production.json` if needed. |
+| Worker site-info cache | Each page costs **one** API call, not two, so visitors sharing one mobile IP don't hit the limit twice as fast (decision 039). | `frontend/app/lib/site-cache.ts` |
+| API key gate | Calls without the frontend key get 403, so nobody can bypass the Worker to copy the directory. | `Frontend:Secret` |
+
+## 6. The switch
+
+1. Cloudflare → DNS: the main domain (`example.com`, and `www` if you use it) must have a **Proxied (orange)** record.
+   It has one already if the current site runs behind Cloudflare.
+2. *(your PC)* in `frontend/wrangler.jsonc`, uncomment `routes` and put your domain. Then deploy (from `frontend`):
+
+```powershell
+npm run deploy
+```
+
+   From now on, `example.com` is answered by the Worker.
+3. On the server, set `"ApiOnly": true` in `appsettings.Production.json`, then restart the site in the panel (or
+   upload `app_offline.htm` and delete it again). The API host now answers only the API, photos, sitemap, robots.txt,
+   manifest and `/healthz`. The old pages answer 404 there.
+4. Turnstile → Hostnames: remove the `workers.dev` host, and keep `example.com`.
+
+**Check** *(your PC, in `frontend`)*:
+
+```powershell
+node scripts/smoke.mjs https://example.com https://api.example.com --rate
+```
+
+All PASS, including "fast repeated searches get 429" and "the old Razor pages are not served on the API host".
+(`--rate` blocks your own address for about a minute. That's expected.) The `INFO` line must show `https://example.com`.
+
+## 7. After the switch (first days)
+
+- **Uptime monitor** (UptimeRobot or similar, free): `https://example.com/` and `https://api.example.com/healthz`
+  every 5 minutes. The pings also keep the IIS app awake, so the first visitor after a quiet night isn't slow and the
+  nightly expiry job keeps running.
+- **Search Console:** submit `https://example.com/sitemap.xml` again, and use *URL inspection* on a place page.
+- **Rich Results Test:** one place page must show a "Local business".
+- **Speed on a real phone:** open the site on mobile data. Pages should appear in about 1 to 2 seconds.
+- **Workers CPU time:** Cloudflare → Workers → cityguide-frontend → **Metrics**. The free plan allows 10 ms of CPU per
+  request. If you see "Exceeded CPU" errors, the Workers Paid plan (5 USD/month) lifts the limit. That's a cost
+  decision, so decide it then.
+
+## Rollback (if something is badly wrong)
+
+1. Cloudflare → Workers → cityguide-frontend → **Settings → Domains & Routes**: delete the `example.com/*` route (or
+   comment `routes` out and deploy again). The main domain goes back to whatever served it before, within seconds.
+2. If the old Razor site is on this same SmarterASP site, set `"ApiOnly": false` and restart.
+3. Data: the database was migrated in step 3. If the old site misbehaves with it, restore the Azure backup to the
+   time you noted in step 0.
+
+## Later (after a quiet week)
+
+- Remove the Razor pages from the code. The API keeps `/healthz`. This is a large deletion, so it's done as its own
+  change, and you confirm it first.
+- The Linux/nginx files (`docs/LAUNCH.md`, `deploy/nginx.conf`, the systemd and backup files) are only for a Linux
+  server. They stay in the repo in case you ever move to one.
+
+## Changing the frontend key later
+
+1. Make a new key (step 0).
+2. Put it in `appsettings.Production.json` on SmarterASP and restart the site.
+3. *(your PC, in `frontend`)* run `npx wrangler secret put FRONTEND_KEY` straight after.
+
+Between those two steps the pages show an error for a minute, so do it at a quiet time.
