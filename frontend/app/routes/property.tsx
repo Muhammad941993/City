@@ -1,12 +1,13 @@
 // /properties/:id — one listing: photos, price, facts, contact, share, similar listings (port of Properties/Details.cshtml).
-// The "report a problem" form comes with the public forms step of Phase 3.
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/property";
 import type { RouteHandle } from "~/root";
 import { Icon } from "~/components/Icon";
+import { ReportForm } from "~/components/ReportForm";
 import { PropertyCard } from "~/components/PropertyCard";
 import { ShareButton } from "~/components/ShareButton";
 import { apiGet } from "~/lib/api.server";
+import { submitJson } from "~/lib/forms.server";
 import { pageMeta } from "~/lib/meta";
 import type { PropertyDetail } from "~/lib/types";
 
@@ -15,6 +16,18 @@ export const handle: RouteHandle = { nav: "properties" };
 export async function loader({ request, params }: Route.LoaderArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   return apiGet<PropertyDetail>(request, `/api/v1/properties/${params.id}`);
+}
+
+/** The "report a problem" form of this page; the API checks it and saves the report. */
+export async function action({ request, params }: Route.ActionArgs) {
+  if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
+  const form = await request.formData();
+  return submitJson(
+    request,
+    `/api/v1/properties/${params.id}/report`,
+    { message: String(form.get("message") ?? "").slice(0, 500), removal: false, turnstileToken: String(form.get("cf-turnstile-response") ?? "") },
+    `/properties/${params.id}?reported=true`,
+  );
 }
 
 export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
@@ -38,7 +51,7 @@ function messageFor(q: URLSearchParams): string | null {
   return q.get("reported") === "true" ? "شكراً! وصلنا البلاغ وهنراجع الإعلان." : null;
 }
 
-export default function Property({ loaderData: d, matches }: Route.ComponentProps) {
+export default function Property({ loaderData: d, actionData, matches }: Route.ComponentProps) {
   const [params] = useSearchParams();
   const message = messageFor(params);
   const site = matches[0].loaderData.site;
@@ -160,6 +173,7 @@ export default function Property({ loaderData: d, matches }: Route.ComponentProp
               <ShareButton title={`${p.title} — ${p.priceText}`} />
             </section>
             <div className="notice">انتبه: عاين العقار بنفسك وتأكد من الأوراق قبل ما تدفع أي مبلغ.</div>
+            <ReportForm kind="property" siteKey={site.turnstileSiteKey} result={actionData} />
           </aside>
         </div>
 

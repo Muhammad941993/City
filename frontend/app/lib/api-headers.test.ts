@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiHeaders, KEY_HEADER, readCookie, VISITOR_IP_HEADER } from "./api-headers";
+import { apiHeaders, KEY_HEADER, readCookie, VISITOR_IP_HEADER, voteSetCookie } from "./api-headers";
 
 const visitor = (headers: Record<string, string>) => new Request("https://city.example/", { headers });
 
@@ -34,5 +34,45 @@ describe("readCookie", () => {
     expect(readCookie("a=1; cg.votes=5", "cg.votes")).toBe("5");
     expect(readCookie("xcg.votes=5", "cg.votes")).toBeNull();
     expect(readCookie(null, "cg.votes")).toBeNull();
+  });
+});
+
+
+describe("voteSetCookie", () => {
+  it("is HttpOnly, lax, lasts a year and is Secure only over https", () => {
+    const c = voteSetCookie("3,5", true);
+    expect(c).toContain("cg.votes=3,5;");
+    expect(c).toContain("HttpOnly");
+    expect(c).toContain("SameSite=Lax");
+    expect(c).toContain("Secure");
+    expect(voteSetCookie("3", false)).not.toContain("Secure");
+  });
+  it("expires the cookie when no votes are left", () => {
+    expect(voteSetCookie("", false)).toContain("1970");
+  });
+});
+
+import { adminHeaders, isSameOrigin } from "./api-headers";
+
+describe("adminHeaders", () => {
+  it("passes on only the admin sign-in cookies, never the vote cookie or others", () => {
+    const req = new Request("https://city.example/admin", {
+      headers: { Cookie: "cg.admin=SESSION; other=1; cg.votes=3; Identity.TwoFactorUserId=U" },
+    });
+    const h = adminHeaders(req, "k3y");
+    expect(h.get("Cookie")).toBe("cg.admin=SESSION; Identity.TwoFactorUserId=U");
+    expect(h.get("X-Frontend-Key")).toBe("k3y");
+  });
+  it("sends no Cookie header without an admin session", () => {
+    expect(adminHeaders(new Request("https://city.example/admin", { headers: { Cookie: "cg.votes=3" } }), "k").has("Cookie")).toBe(false);
+  });
+});
+
+describe("isSameOrigin", () => {
+  const post = (origin?: string) => new Request("https://city.example/admin", { method: "POST", headers: origin ? { Origin: origin } : {} });
+  it("accepts the site's own origin and refuses others", () => {
+    expect(isSameOrigin(post("https://city.example"))).toBe(true);
+    expect(isSameOrigin(post("https://evil.example"))).toBe(false);
+    expect(isSameOrigin(post("null"))).toBe(false);
   });
 });

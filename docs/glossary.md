@@ -4,6 +4,10 @@ Terms used in this project, explained simply. Alphabetical.
 
 ---
 
+### Action (React Router)
+**What it is:** A function on a page's route file that runs on the server when a form on that page is submitted (the counterpart of a loader, which runs when the page is opened).
+**In this project:** `action` in `frontend/app/routes/suggestions.tsx` receives the form, calls the API, and redirects back. Decision 034.
+
 ### Audit log (admin action log)
 **What it is:** A permanent record of who did what and when, kept separate from the data that was changed so it survives deletions.
 **In this project:** The `AdminLog` table, written by `Services/AdminLog.cs` and shown at `/admin/log` (decision 023).
@@ -27,6 +31,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### CSV (comma-separated values)
 **What it is:** A plain-text spreadsheet: one row per line, cells separated by a delimiter. Cells with commas or line breaks are wrapped in quotes.
 **In this project:** The format of the bulk place import (`Services/PlaceImport.cs`, decision 016).
+
+### CSRF (cross-site request forgery)
+**What it is:** An attack where another website makes your browser send a request (for example a form post) to a site you are logged in to. Defences: cookies marked SameSite=Strict (not sent from other sites) and checking the request's Origin header.
+**In this project:** The admin cookie is SameSite=Strict and the Worker refuses admin POSTs from another origin (`isSameOrigin`). Decision 036.
 
 ### Delimiter
 **What it is:** The character separating cells in a CSV: `,` `;` or a tab. Excel picks it from the computer's regional settings, so Egyptian and European machines often produce `;`.
@@ -55,6 +63,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Hydration
 **What it is:** After the server sends finished HTML, the browser loads the page's JavaScript and React "attaches" to that HTML so buttons and menus start working, without drawing the page again.
 **In this project:** Every page of `frontend/`: the HTML comes from the Worker, then React hydrates it (decision 030).
+
+### HttpOnly cookie
+**What it is:** A cookie the browser sends with requests but hides from page scripts, so a script injected into a page cannot steal it.
+**In this project:** The admin login cookie (`cg.admin`) and the vote cookie. The Worker passes the admin cookie on without reading it. Decision 036.
 
 ### In-memory database
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.
@@ -92,6 +104,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A `<meta name="robots" content="noindex">` tag asking search engines not to list a page in results (visitors can still open it).
 **In this project:** Admin, search, add-forms and district-filtered category lists (decision 021).
 
+### Multipart form
+**What it is:** The way a browser sends a form that includes files (photos): the body is split into parts, one per field or file.
+**In this project:** The add place / add property pages send one to the Worker, which forwards it to the API (`frontend/app/lib/forms.server.ts`, `Api/FormsApi.cs`). Decision 035.
+
 ### Normalization (of names)
 **What it is:** Reducing text to a standard form before comparing, so trivially different spellings match.
 **In this project:** `PlaceImport.NameKey` ignores spaces, case, diacritics and the أ/إ/آ and ى/ي variants when matching categories, areas and duplicate names.
@@ -120,6 +136,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** PostgreSQL's built-in tool that writes the whole database out as a text file of SQL commands; replaying that file (with `psql`) rebuilds the database.
 **In this project:** Run nightly by `deploy/backup.sh` (decision 020).
 
+### Preview token
+**What it is:** A random key that stands for a file the server has checked but not yet saved. The visitor (or admin) confirms with the key instead of uploading the file twice; it expires, and works once.
+**In this project:** The CSV import (`Api/AdminImportApi.cs`, decision 038): preview returns a token, confirm uses it within 30 minutes.
+
 ### Rate limiting
 **What it is:** Capping how many requests one visitor (here, one IP address) can make in a time window; extra requests get HTTP 429 "Too Many Requests".
 **In this project:** `Services/RateLimits.cs` limits page views overall, the directory, search, admin login, the public forms and `/suggestions` (decisions 008 and 010). The numbers are configurable in `appsettings.json` under `RateLimits`.
@@ -127,6 +147,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Recovery codes
 **What it is:** Single-use backup codes that let you log in when you cannot reach your authenticator app. Each works once.
 **In this project:** 10 are created when 2-step login is turned on and shown once (decision 019, `/admin/security`).
+
+### Resource route (React Router)
+**What it is:** A route with no page, only a loader or action that returns a raw response (a file, JSON, an image).
+**In this project:** `routes/admin-import-template.tsx` serves the CSV template as a download (decision 038).
 
 ### Shared secret
 **What it is:** A long random password known only to two of your own programs, sent with each request to prove "this call is from my other program". Compared in constant time so attackers can't guess it letter by letter from response times.
@@ -159,6 +183,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Uptime monitor
 **What it is:** An outside service that calls your site every few minutes and emails or messages you when it stops answering.
 **In this project:** Pointed at `/healthz`; setup steps are in `docs/SECURITY.md`.
+
+### Turnstile (Cloudflare)
+**What it is:** Cloudflare's "are you human?" check for forms. The visitor's browser gets a one-time token; the server asks Cloudflare whether the token is valid.
+**In this project:** The Worker shows the widget (`components/Turnstile.tsx`) and passes the token to the API, which verifies it (`Services/Turnstile.cs`). Without keys configured the check passes (local development). Decision 034.
 
 ### User-Agent
 **What it is:** A request header where the browser or program names itself (for example `Mozilla/5.0 ... Chrome` or `python-requests/2.31`). Easy to fake, so it only catches lazy bots.

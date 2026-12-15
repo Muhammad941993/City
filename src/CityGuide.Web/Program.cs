@@ -64,6 +64,19 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.SameSite = SameSiteMode.Strict;
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     o.SlidingExpiration = true;
+    // The JSON API answers 401/403 instead of redirecting to the login page (the frontend sends the visitor there itself).
+    o.Events.OnRedirectToLogin = ctx =>
+    {
+        if (CityGuide.Web.Api.FrontendGate.IsApi(ctx.Request.Path)) ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
+    o.Events.OnRedirectToAccessDenied = ctx =>
+    {
+        if (CityGuide.Web.Api.FrontendGate.IsApi(ctx.Request.Path)) ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 builder.Services.AddRazorPages(o =>

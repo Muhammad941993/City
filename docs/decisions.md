@@ -419,3 +419,58 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Photos travel Cloudflare → server on a cache miss, so the server still serves them. Moving photos to cheap storage (R2) later would remove that load.
 - **Revisit if:** Photo traffic becomes a noticeable part of the server's work.
 - **Learn more:** Glossary "Pass-through (proxy)".
+
+## 034 – Public forms go through the Worker: JSON POST endpoints, spam token passed on, vote cookie set by the Worker
+- **Date:** 2026-12-12
+- **Status:** Accepted
+- **Context:** Phase 1/3 of `docs/frontend-plan.md`: the forms (first: suggestions) must work from the new frontend, and the spam check (Turnstile) and the one-vote-per-device cookie must keep working.
+- **Options considered:** A – the browser posts to a Worker action, which calls a JSON endpoint of the API / B – the browser posts straight to the API (needs CORS, exposes the key) / C – move the spam check and the cookie logic into the Worker.
+- **Decision:** A. `POST /api/v1/suggestions` (body: text + Turnstile token; 204, or 400 with a message for the visitor) and `POST /api/v1/suggestions/{id}/vote` (returns whether the visitor now has the vote, and the new cookie value). The Worker shows the Turnstile widget (the public site key now comes in `/api/v1/site`), forwards the token, and sets the `cg.votes` cookie from the value the API returns (HttpOnly, 1 year). The API verifies the token with Cloudflare, including the visitor's IP. The rate limits for suggestions apply to these endpoints too. Same rules and texts as the Razor page, one copy (C#).
+- **Why:** Same pattern as the read endpoints: the browser only talks to the Worker, the secret key never reaches it, and no security decision is made in TypeScript. The other forms (add place/property, reports) will follow this shape.
+- **Trade-offs:** Every form needs three pieces (API endpoint, Worker action, page). The Worker must pass the cookie both ways.
+- **Revisit if:** A mobile app needs the same endpoints (give it its own key or real API login).
+- **Learn more:** Glossary "Turnstile", "Action (React Router)"; `Api/PublicApi.cs`, `frontend/app/routes/suggestions.tsx`.
+
+## 035 – Forms with photos: the Worker re-sends the multipart form; the API reads the fields by hand
+- **Date:** 2026-12-13
+- **Status:** Accepted
+- **Context:** Add place, add property and the report forms must work from the new frontend, including photo uploads (up to 10 photos of several MB each), with the same rules as the Razor forms.
+- **Options considered:** A – the browser posts to a Worker action, which forwards the same fields and files to the API as multipart / B – upload photos straight from the browser to the API or to storage (needs CORS or signed upload addresses) / C – bind the form with the framework's [FromForm] model binding in the API.
+- **Decision:** A for the transport. In the API (`Api/FormsApi.cs`) the fields are read by hand from the form and put into the same `PlaceInput` / `PropertyInput` classes the Razor pages use, then validated with the same rules (`Validator`). Refusals are `400 { error, fields: { name: message } }` with camelCase field names, so each page shows the message next to its field. The spam check runs after the field checks, and photos are only saved when everything else is valid (as before). Endpoints: `POST /places` (also corrections, with `editOf`), `POST /properties`, `POST /places/{id}/report` (also «remove my number»), `POST /properties/{id}/report`, plus `GET /forms/place`, `/forms/property`, `/places/{id}/form` for the pickers and the correction pre-fill.
+- **Why:** Same pattern as decision 034, no CORS, the secret key stays on the server. Reading the fields by hand avoids the framework's form-binding rules for minimal APIs (antiforgery, enum and time parsing surprises) and keeps the validation texts identical to the Razor pages.
+- **Trade-offs:** Photos travel browser → Worker → API (twice over the network); the Worker's free plan has request-size limits (check with real photos before launch). Like the Razor forms, the custom rules (phone number format) only run once the basic rules pass, so a visitor may fix errors in two rounds.
+- **Revisit if:** Uploads are slow or hit Worker limits: then let the browser upload straight to storage (R2) with a signed address.
+- **Learn more:** Glossary "Multipart form"; `tests/CityGuide.Tests/FormsApiTests.cs`, `frontend/app/lib/forms.server.ts`.
+
+## 036 – Admin in the new frontend: the API's own login cookie, relayed by the Worker
+- **Date:** 2026-12-13
+- **Status:** Asked user
+- **Context:** Phase 4 of `docs/frontend-plan.md`. The admin area must move to the new frontend without weakening the login (password, authenticator code, recovery codes, lockout).
+- **Options considered:** A – cookie via Worker: the API keeps its existing ASP.NET Identity login and cookie, the Worker passes the login steps to the API and relays the cookie / B – token sessions issued by the API and kept by the Worker / C – leave the admin in Razor on its own subdomain.
+- **Decision:** A (chosen by the owner), in slices. Slice 1: login + 2-step code + logout, and the review queue (dashboard, approve/reject, renew/close, resolve reports, hide a place for a removal request). `/api/v1/admin/*`: the login endpoints are open (rate limited like before), everything else needs the signed-in admin and answers 401 otherwise (the cookie handler no longer redirects API calls to a login page). The Worker forwards only three cookies to admin calls (`cg.admin`, and the two small 2-step ones) and only on admin pages, relays the API's Set-Cookie to the browser (HttpOnly, SameSite=Strict, Secure in production, as before), refuses a POST whose Origin is another site, and only returns to addresses under /admin after login. The actions call the same `Moderation` service as the Razor queue, so rules and the admin log are unchanged.
+- **Why:** Reuses the tested login, lockout and recovery codes with no new session code. The browser still only talks to the Worker, so no CORS. The shared key still gates the whole API; the admin cookie is a second lock.
+- **Trade-offs:** The Worker handles the session cookie (it never reads or stores it, only passes it on). SameSite=Strict means a link from another site lands on the login page first. The admin pages still missing in the new frontend (places, properties, import, taxonomy, suggestions, settings, log, security) stay in Razor until ported.
+- **Revisit if:** Another client (an app) needs admin access: then add real API tokens.
+- **Learn more:** Glossary "HttpOnly cookie", "CSRF"; `Api/AdminApi.cs`, `tests/CityGuide.Tests/AdminApiTests.cs`, `frontend/app/lib/api.server.ts` (`adminCall`).
+
+## 037 – Admin places and properties: one set of form fields for public and admin, listing endpoints reuse the form readers
+- **Date:** 2026-12-13
+- **Status:** Accepted
+- **Context:** Phase 4 slice 2: list, create, edit, photos, badges and delete for places and properties in the new admin.
+- **Options considered:** A – reuse the public forms' field components and the API's form readers/validators for the admin editors / B – write separate admin forms / C – let the admin editor skip validation (it is the owner).
+- **Decision:** A. `PlaceFields`, `PropertyDetailsFields` and `PropertyContactFields` (frontend) are used by the public add pages, the correction page and the admin editors; in the API `FormsApi.ReadPlace/ReadProperty/Validate/SaveImagesAsync` are shared by the public and the admin endpoints (`Api/AdminListingsApi.cs`). Admin rules stay as in Razor: a place the admin creates is published at once, a property waits unless «حفظ ونشر», uploaded photos are added to the existing ones up to the limit, every change is logged. Approving a suggested correction now answers with the id of the original place, so the page can open it.
+- **Why:** One definition of "a valid place or property", so the public and admin forms cannot drift apart; less code to port and test.
+- **Trade-offs:** The admin editor shows the submitter fields next to public ones (same as Razor). The shared components need a `key` on the form to refresh after saving.
+- **Revisit if:** The admin editors need fields the public form must never show.
+- **Learn more:** `frontend/app/components/PlaceFields.tsx`, `PropertyFields.tsx`; `tests/CityGuide.Tests/AdminApiTests.cs`.
+
+## 038 – The rest of the admin area: small JSON endpoints per page, messages from the API, import kept by token
+- **Date:** 2026-12-15
+- **Status:** Accepted
+- **Context:** Phase 4 slices 3-5 of `docs/frontend-plan.md`: suggestions, action log, settings, categories and areas, 2-step login security, and the CSV place import still lived only in Razor.
+- **Options considered:** A – one small group of endpoints per page that call the same services/rules as Razor, each action answering with a short Arabic message / B – put the admin rules in the Worker (TypeScript) / C – keep the rare pages (security, import) in Razor until the end.
+- **Decision:** A, all of them (`Api/AdminSiteApi.cs`, `AdminTaxonomyApi.cs`, `AdminSecurityApi.cs`, `AdminImportApi.cs`). Success and refusal texts are written once, in C#, and returned as `{ message }`; the Worker page shows them from the action's answer instead of putting text in the address (decision 036 style). The security endpoints are rate limited like the login, and turning 2-step login on returns the recovery codes once in the answer (the Worker relays the refreshed sign-in cookie, the codes stay in page memory only). The import keeps the checked file in the server's memory for 30 minutes under a random token: preview → confirm (token removed first, so a double click cannot import twice) → undo per batch. The CSV template is a download route in the Worker.
+- **Why:** Same pattern as the earlier slices: the .NET app stays the only place with rules, the browser still only talks to the Worker, and the Razor pages remain a reference only (decision 032).
+- **Trade-offs:** The import file is in memory on a single server (a restart or a second server loses the preview; the admin just uploads again). Uploads pass browser → Worker → API (2 MB limit, checked in both places by the API).
+- **Revisit if:** The site runs on more than one API server (then keep the preview file in the database or storage).
+- **Learn more:** Glossary "Preview token", "Resource route (React Router)"; `tests/CityGuide.Tests/AdminSiteApiTests.cs`, `AdminTaxonomySecurityTests.cs`, `AdminImportApiTests.cs`.

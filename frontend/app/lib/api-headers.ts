@@ -29,6 +29,45 @@ export function apiHeaders(request: Request, key: string | undefined): Headers {
   return h;
 }
 
+/** The cookies of the admin sign-in: the session itself and the two small ones of the 2-step login. Nothing else is passed on. */
+export const ADMIN_COOKIES = ["cg.admin", "Identity.TwoFactorUserId", "Identity.TwoFactorRememberMe"];
+
+/**
+ * Headers for an admin API call: like apiHeaders, but carrying the admin sign-in cookies instead of the vote cookie.
+ * Used only by the admin pages; public pages never send these cookies anywhere.
+ */
+export function adminHeaders(request: Request, key: string | undefined): Headers {
+  const h = apiHeaders(request, key);
+  h.delete("Cookie");
+  const cookie = request.headers.get("Cookie");
+  const parts = ADMIN_COOKIES.flatMap((name) => {
+    const v = readCookie(cookie, name);
+    return v === null ? [] : [`${name}=${v}`];
+  });
+  if (parts.length) h.set("Cookie", parts.join("; "));
+  return h;
+}
+
+/** Same-origin check for admin forms: a POST that names another site as its origin is refused. */
+export function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (!origin || origin === "null") return origin === null; // browsers always send Origin on POST; "null" is not trusted
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Set-Cookie line that stores the vote cookie value the API returned. HttpOnly (scripts never read it),
+ * kept for a year, sent only over https when the site itself is https (same attributes as the Razor page used).
+ */
+export function voteSetCookie(value: string, secure: boolean): string {
+  const expires = value === "" ? "Thu, 01 Jan 1970 00:00:00 GMT" : new Date(Date.now() + 365 * 24 * 3600 * 1000).toUTCString();
+  return `${VOTE_COOKIE}=${value}; Path=/; Expires=${expires}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
 /** The raw value of one cookie from a Cookie header, or null. */
 export function readCookie(header: string | null, name: string): string | null {
   if (!header) return null;

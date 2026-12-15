@@ -31,16 +31,21 @@ public static class PublicApi
         api.MapGet("/search", Search).RequireRateLimiting(RateLimits.Search);
         api.MapGet("/properties", Properties);
         api.MapGet("/properties/{id:int}", Property);
+        api.MapForms();
+        api.MapAdmin();
         api.MapGet("/suggestions", Suggestions);
+        api.MapPost("/suggestions", AddSuggestion).RequireRateLimiting(RateLimits.Suggestions);
+        api.MapPost("/suggestions/{id:int}/vote", VoteSuggestion).RequireRateLimiting(RateLimits.Suggestions);
     }
 
     /// <summary>Site name, contact number and which features are switched on (the frontend's layout and menu use these).</summary>
-    private static SiteInfo Site(IOptions<SiteOptions> site, FeatureService features)
+    private static SiteInfo Site(IOptions<SiteOptions> site, FeatureService features, Turnstile captcha)
     {
         var s = site.Value;
         var wa = string.IsNullOrEmpty(s.WhatsApp) ? null : s.WhatsApp;
         return new SiteInfo(s.SiteName, s.CityName, wa, Phone.WhatsAppLink(wa), string.IsNullOrEmpty(s.BaseUrl) ? null : s.BaseUrl.TrimEnd('/'),
-            new FeatureFlags(features.IsEnabled(Features.Properties), features.IsEnabled(Features.Images), features.IsEnabled(Features.Suggestions)));
+            new FeatureFlags(features.IsEnabled(Features.Properties), features.IsEnabled(Features.Images), features.IsEnabled(Features.Suggestions)),
+            captcha.Options.Enabled ? captcha.Options.SiteKey : null);
     }
 
     private static async Task<List<AreaItem>> Areas(AppDbContext db) =>
@@ -162,5 +167,31 @@ public static class PublicApi
         return TypedResults.Ok(new SuggestionsPage(
             options.Select(s => new SuggestionItem(s.Id, s.Text, s.Votes, voted.Contains(s.Id))).ToList(),
             options.Sum(s => s.Votes)));
+    }
+
+    /// <summary>New suggestion (hidden until the admin publishes it). 400 with a message for the visitor when it is refused.</summary>
+    private static async Task<Results<NoContent, BadRequest<ApiError>, NotFound>> AddSuggestion(
+        NewSuggestion body, HttpContext ctx, SuggestionService suggestions, Turnstile captcha, FeatureService features)
+    {
+        if (!features.IsEnabled(Features.Suggestions))
+            return TypedResults.NotFound();
+        if (!await captcha.VerifyTokenAsync(body.TurnstileToken, ctx.Connection.RemoteIpAddress))
+            return TypedResults.BadRequest(new ApiError("اتأكد إنك مش روبوت وجرب تاني."));
+        var error = await suggestions.AddAsync(body.Text);
+        return error is null ? TypedResults.NoContent() : TypedResults.BadRequest(new ApiError(error));
+    }
+
+    /// <summary>Toggles this visitor's vote (the vote cookie is forwarded by the frontend and returned updated).</summary>
+    private static async Task<Results<Ok<VoteResult>, NotFound>> VoteSuggestion(
+        int id, HttpRequest request, SuggestionService suggestions, FeatureService features)
+    {
+        if (!features.IsEnabled(Features.Suggestions))
+            return TypedResults.NotFound();
+        var voted = VoteCookie.Parse(request.Cookies[VoteCookie.Name]);
+        var adding = !voted.Contains(id);
+        if (!await suggestions.VoteAsync(id, adding))
+            return TypedResults.NotFound();
+        if (adding) voted.Add(id); else voted.Remove(id);
+        return TypedResults.Ok(new VoteResult(adding, VoteCookie.Serialize(voted)));
     }
 }

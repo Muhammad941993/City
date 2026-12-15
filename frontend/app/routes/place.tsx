@@ -1,12 +1,14 @@
 // /places/:id — one place: phone, WhatsApp, map, share, photos, opening hours (port of Places/Details.cshtml).
-// The "report a mistake / remove my number" form comes with the public forms step of Phase 3.
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/place";
 import type { RouteHandle } from "~/root";
 import { Icon } from "~/components/Icon";
+import { ReportForm } from "~/components/ReportForm";
 import { ShareButton } from "~/components/ShareButton";
 import { apiGet } from "~/lib/api.server";
+import { submitJson } from "~/lib/forms.server";
 import { pageMeta } from "~/lib/meta";
+import type { FormErrors } from "~/lib/forms.server";
 import type { PlaceDetail } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "directory", bodyClass: "has-contact-bar" };
@@ -14,6 +16,19 @@ export const handle: RouteHandle = { nav: "directory", bodyClass: "has-contact-b
 export async function loader({ request, params }: Route.LoaderArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   return apiGet<PlaceDetail>(request, `/api/v1/places/${params.id}`);
+}
+
+/** The report / «remove my number» form of this page; the API checks it and saves the report. */
+export async function action({ request, params }: Route.ActionArgs) {
+  if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
+  const form = await request.formData();
+  const removal = form.get("intent") === "remove";
+  return submitJson(
+    request,
+    `/api/v1/places/${params.id}/report`,
+    { message: String(form.get("message") ?? "").slice(0, 500), removal, turnstileToken: String(form.get("cf-turnstile-response") ?? "") },
+    `/places/${params.id}?${removal ? "removal" : "reported"}=true`,
+  );
 }
 
 export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
@@ -32,9 +47,9 @@ export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
   });
 }
 
-export default function Place({ loaderData: d }: Route.ComponentProps) {
+export default function Place({ loaderData: d, actionData, matches }: Route.ComponentProps) {
   const [params] = useSearchParams(); // same on the server and in the browser
-  return <PlaceView d={d} message={messageFor(params)} />;
+  return <PlaceView d={d} message={messageFor(params)} result={actionData} siteKey={matches[0].loaderData.site.turnstileSiteKey} />;
 }
 
 /** Thank-you text after a report (?reported=true) or a removal request (?removal=true). */
@@ -44,7 +59,17 @@ function messageFor(q: URLSearchParams): string | null {
   return null;
 }
 
-function PlaceView({ d, message }: { d: PlaceDetail; message: string | null }) {
+function PlaceView({
+  d,
+  message,
+  result,
+  siteKey,
+}: {
+  d: PlaceDetail;
+  message: string | null;
+  result?: FormErrors;
+  siteKey: string | null | undefined;
+}) {
   const p = d.card;
   return (
     <>
@@ -120,6 +145,8 @@ function PlaceView({ d, message }: { d: PlaceDetail; message: string | null }) {
           </div>
           <div className="muted small">آخر تحديث للبيانات: {d.updatedText}</div>
         </section>
+
+        <ReportForm kind="place" siteKey={siteKey} result={result} editHref={`/places/add?editOf=${p.id}`} />
       </div>
 
       <div className="contact-bar">

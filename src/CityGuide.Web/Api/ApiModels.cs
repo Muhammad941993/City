@@ -12,7 +12,8 @@ public record Paged<T>(List<T> Items, int Total, int Page, int Pages, int PageSi
 
 public record Tone(string Bg, string Fg);
 
-public record SiteInfo(string SiteName, string CityName, string? WhatsApp, string? WhatsAppLink, string? BaseUrl, FeatureFlags Features);
+/// <summary><see cref="TurnstileSiteKey"/> is the public key of the spam check (null = switched off); the frontend shows the widget with it.</summary>
+public record SiteInfo(string SiteName, string CityName, string? WhatsApp, string? WhatsAppLink, string? BaseUrl, FeatureFlags Features, string? TurnstileSiteKey);
 
 public record FeatureFlags(bool Properties, bool Images, bool Suggestions);
 
@@ -52,6 +53,15 @@ public record SearchPageResult(
     List<PlaceCard> Places, int PlacesTotal, List<PropertyCard> Properties, int PropertiesTotal, int Page, int Pages, int PageSize);
 
 public record SuggestionItem(int Id, string Text, int Votes, bool Voted);
+
+/// <summary>Body of POST /suggestions. <see cref="TurnstileToken"/> is the visitor's spam-check answer, passed on by the frontend.</summary>
+public record NewSuggestion(string? Text, string? TurnstileToken);
+
+/// <summary>Answer of a vote: whether the visitor now has a vote on the option, and the new value of the vote cookie the frontend must set.</summary>
+/// <summary>A refusal with a message written for the visitor.</summary>
+public record ApiError(string Error);
+
+public record VoteResult(bool Voted, string Cookie);
 
 public record SuggestionsPage(List<SuggestionItem> Options, int TotalVotes);
 

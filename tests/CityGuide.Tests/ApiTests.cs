@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using CityGuide.Web.Api;
 using CityGuide.Web.Data;
@@ -289,6 +290,68 @@ public class ApiTests
         Assert.Equal(1, options.GetArrayLength());
         Assert.True(options[0].GetProperty("voted").GetBoolean());
         Assert.Equal(4, r.GetProperty("totalVotes").GetInt32());
+    }
+
+    [Fact]
+    public async Task Adding_a_suggestion_saves_it_hidden_and_refuses_empty_text()
+    {
+        await using var f = Create();
+        var c = Client(f);
+        var ok = await c.PostAsJsonAsync("/api/v1/suggestions", new { text = "  إضافة خريطة للأماكن  " });
+        Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
+
+        var bad = await c.PostAsJsonAsync("/api/v1/suggestions", new { text = "اا" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.False(string.IsNullOrEmpty(JsonDocument.Parse(await bad.Content.ReadAsStringAsync()).RootElement.GetProperty("error").GetString()));
+
+        using var scope = f.Services.CreateScope();
+        var saved = scope.ServiceProvider.GetRequiredService<AppDbContext>().Suggestions.Single();
+        Assert.Equal("إضافة خريطة للأماكن", saved.Text);
+        Assert.False(saved.IsPublic);
+    }
+
+    [Fact]
+    public async Task Adding_a_suggestion_needs_a_valid_spam_check_when_turnstile_is_on()
+    {
+        await using var f = Create(("Turnstile:SiteKey", "site"), ("Turnstile:SecretKey", "secret"));
+        var r = await Client(f).PostAsJsonAsync("/api/v1/suggestions", new { text = "إضافة خريطة للأماكن" });
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode); // no token: refused before anything is saved
+    }
+
+    [Fact]
+    public async Task Voting_toggles_and_returns_the_new_cookie_value()
+    {
+        await using var f = Create();
+        int id;
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var s = new Suggestion { Text = "خريطة للأماكن", IsPublic = true, Votes = 2, CreatedAt = DateTime.UtcNow };
+            db.Suggestions.Add(s);
+            await db.SaveChangesAsync();
+            id = s.Id;
+        }
+
+        var c = Client(f);
+        var first = JsonDocument.Parse(await (await c.PostAsync($"/api/v1/suggestions/{id}/vote", null)).Content.ReadAsStringAsync()).RootElement;
+        Assert.True(first.GetProperty("voted").GetBoolean());
+        Assert.Equal(id.ToString(), first.GetProperty("cookie").GetString());
+
+        var again = Client(f);
+        again.DefaultRequestHeaders.Add("Cookie", $"{VoteCookie.Name}={id}");
+        var second = JsonDocument.Parse(await (await again.PostAsync($"/api/v1/suggestions/{id}/vote", null)).Content.ReadAsStringAsync()).RootElement;
+        Assert.False(second.GetProperty("voted").GetBoolean());
+        Assert.Equal("", second.GetProperty("cookie").GetString());
+
+        using var check = f.Services.CreateScope();
+        Assert.Equal(2, check.ServiceProvider.GetRequiredService<AppDbContext>().Suggestions.Single().Votes); // +1 then -1
+    }
+
+    [Fact]
+    public async Task Voting_on_a_hidden_or_missing_suggestion_is_404()
+    {
+        await using var f = Create();
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(f).PostAsync("/api/v1/suggestions/9999/vote", null)).StatusCode);
     }
 
     [Fact]

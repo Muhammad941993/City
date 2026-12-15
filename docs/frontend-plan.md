@@ -35,8 +35,8 @@ Visitor ──> yourcity.com (Cloudflare Worker: React Router renders the HTML)
 ## Phase 1 – JSON API in the .NET app (L)
 
 **Status 2026-12-11:** read endpoints, key check, real visitor IP, OpenAPI and tests done (decisions 027, 028).
-Still to do: the public forms as API calls (add place/property with photos, report, suggest, vote), which need
-Turnstile passed through the Worker. Admin endpoints are built with Phase 4.
+All public forms are done as API endpoints (decisions 034, 035): suggestions, add place/property with photos, reports and
+removal requests, with Turnstile passed through the Worker. Admin endpoints are built with Phase 4.
 
 - Minimal API endpoints under `/api/v1/` that reuse the existing `Services/` (queries, search,
   suggestions, moderation). Razor pages keep working alongside.
@@ -60,13 +60,19 @@ first run the new .NET version with `api.<domain>` and `Frontend__Secret` set.
 2. ✅ Directory, category, place details (with JSON-LD, canonical, noindex rules), 2026-12-12. The place page's
    "report a mistake / remove my number" form moves to step 5 with the other forms.
 3. ✅ Search with category chips and paging (`routes/search.tsx`), 2026-12-12
-4. Suggestions (vote, add)
-5. Add place / add property forms (Turnstile), submitted page
+4. ✅ Suggestions (vote, add), 2026-12-12 (decision 034; the first form: API endpoints + Worker action + Turnstile widget)
+5. ✅ Add place / add property forms (Turnstile), submitted page, report and «remove my number» forms, 2026-12-13 (decision 035)
 6. ✅ Properties list and details, about, policy, 404 (the 404 page is the root error page), 2026-12-12. The listing "report a problem" form moves to step 5
 - ✅ `/uploads/...`, `sitemap.xml`, `robots.txt`, `site.webmanifest`: the Worker passes them through (decision 033).
 - Razor pages are frozen (decision 032): they are only the reference for porting.
 
 ## Phase 4 – Admin area (L)
+
+**Status 2026-12-15: done** (decisions 036-038). Login + 2-step code + logout and the review queue (036); places and properties:
+list, create, edit, photos, badges, delete (037); suggestions, action log, settings, categories and areas, 2-step login
+security and the CSV import (038). Every admin page now exists in the new frontend, with API tests. Not checked on a real
+server yet: that happens in Phase 5.
+
 - Login + 2-step code, review queue, places, properties, import (preview/confirm), taxonomy,
   suggestions, settings, action log, security page.
 

@@ -24,7 +24,14 @@ public class Turnstile(HttpClient http, IOptions<TurnstileOptions> options, ILog
             return true;
 
         var form = ctx.Request.HasFormContentType ? await ctx.Request.ReadFormAsync() : null;
-        var token = form?["cf-turnstile-response"].ToString();
+        return await VerifyTokenAsync(form?["cf-turnstile-response"].ToString(), ctx.Connection.RemoteIpAddress);
+    }
+
+    /// <summary>Checks a Turnstile token the caller already has (the JSON API gets it from the frontend). No keys configured: passes.</summary>
+    public async Task<bool> VerifyTokenAsync(string? token, System.Net.IPAddress? visitor)
+    {
+        if (!Options.Enabled)
+            return true;
         if (string.IsNullOrEmpty(token))
             return false;
 
@@ -35,7 +42,7 @@ public class Turnstile(HttpClient http, IOptions<TurnstileOptions> options, ILog
                 {
                     ["secret"] = Options.SecretKey!,
                     ["response"] = token,
-                    ["remoteip"] = ctx.Connection.RemoteIpAddress?.ToString() ?? "",
+                    ["remoteip"] = visitor?.ToString() ?? "",
                 }));
             var result = await resp.Content.ReadFromJsonAsync<Result>();
             return result?.Success == true;

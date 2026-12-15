@@ -61,7 +61,9 @@ public static class RateLimits
         o.AddPolicy(Submit, ctx => PostOnly(ctx, "submit", limits.SubmitPerHour, TimeSpan.FromHours(1)));
         o.AddPolicy(Suggestions, ctx =>
         {
-            var adding = string.Equals(ctx.Request.Query["handler"], "Add", StringComparison.OrdinalIgnoreCase);
+            // Razor page: ?handler=Add. JSON API: POST /api/v1/suggestions adds, POST /api/v1/suggestions/{id}/vote votes.
+            var adding = string.Equals(ctx.Request.Query["handler"], "Add", StringComparison.OrdinalIgnoreCase)
+                || (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.Value!.EndsWith("/vote", StringComparison.OrdinalIgnoreCase));
             return PostOnly(ctx, adding ? "sugg-add" : "sugg-vote",
                 adding ? limits.SuggestionAddPerHour : limits.SuggestionVotePerHour, TimeSpan.FromHours(1));
         });
