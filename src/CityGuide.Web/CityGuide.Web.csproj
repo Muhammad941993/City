@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- Development-only settings (a throwaway admin password and the local database login) must never be deployed. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <!-- Photos uploaded while testing on this PC. Real photos live on the server (Images:UploadPath) and are never overwritten. -->
+    <Content Update="wwwroot\uploads\**" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>

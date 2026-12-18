@@ -1,0 +1,18 @@
+{
+  "//": "Copy to deploy/deploy.settings.json (never committed) and fill in. Passwords are NOT stored here: the scripts ask for them. See docs/SWITCHOVER.md.",
+
+  "Domain": "example.com",
+  "ApiUrl": "https://api.example.com",
+  "WorkersDevUrl": "https://cityguide-frontend.YOURNAME.workers.dev",
+
+  "//Live": "false = the Worker answers only on its workers.dev test address. true = it also takes over Domain (the switch, step 6).",
+  "Live": false,
+
+  "//SmarterAsp": "Control panel -> your site -> Web Deploy (publishing) information. ServiceUrl looks like https://win1234.site4now.net:8172/msdeploy.axd?site=user-001-site1",
+  "SmarterAsp": {
+    "ServiceUrl": "https://winXXXX.site4now.net:8172/msdeploy.axd?site=YOURUSER-001-site1",
+    "SiteName": "YOURUSER-001-site1",
+    "UserName": "YOURUSER-001",
+    "SelfContained": false
+  }
+}

@@ -20,6 +20,31 @@ Text in `CAPITALS` is yours to fill in. Replace `example.com` with your domain e
 SmarterASP.NET's control panel changes now and then. If a menu name here doesn't match, look for the nearest equivalent,
 or ask their support with the sentence in quotes.
 
+## The two deploy scripts (decision 043)
+
+Uploads are done by two PowerShell scripts you run from the project folder. Each one runs the tests first, stops at the
+first problem, and checks the result at the end.
+
+| Script | What it does |
+|---|---|
+| `.\deploy\deploy-api.ps1` | .NET tests → publish → **Web Deploy** upload to SmarterASP.NET (only changed files; never touches `appsettings.Production.json`, `App_Data` or `logs`) → waits until `api.../healthz` says `ok`. Options: `-WhatIf` (list changes, upload nothing), `-PublishOnly`, `-SkipTests`. |
+| `.\deploy\deploy-frontend.ps1` | type check + frontend tests → build → `wrangler deploy` (with your `ApiUrl`, and the route to your domain once `"Live": true`) → smoke test. Options: `-SetKey` (store the frontend key as the Worker secret), `-DryRun`, `-SkipTests`, `-SkipSmoke`. |
+
+One-time setup *(your PC)*:
+
+```powershell
+Copy-Item deploy\deploy.settings.example.json deploy\deploy.settings.json
+```
+
+Fill in `deploy\deploy.settings.json`. It holds addresses and user names only, never passwords, and git ignores it.
+The Web Deploy password is asked for each time you run the API script.
+
+If Windows refuses to run scripts ("running scripts is disabled"), run them this way instead:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\deploy-api.ps1
+```
+
 ---
 
 ## 0. Before you start (once)
@@ -65,28 +90,25 @@ or ask their support with the sentence in quotes.
 1. **Azure Portal** → cityguidedb → **Networking** → add a firewall rule for SmarterASP.NET's **outgoing** IP address.
    Ask their support: "What outgoing IP address does my site use to connect to an external PostgreSQL server on
    port 5432?" Also ask them to confirm that outgoing connections to port 5432 are allowed on your plan.
-2. *(your PC)* run the tests and publish:
+2. SmarterASP.NET control panel → your site → **Web Deploy**: turn it on and note the **service URL**, **site name**
+   and **user name**. Put them under `SmarterAsp` in `deploy\deploy.settings.json`, and set `ApiUrl`.
+   If the site has no .NET 10 (step 1.2), set `"SelfContained": true`.
+3. *(your PC)* first a test run that lists what would change and uploads nothing:
 
 ```powershell
-dotnet test
+.\deploy\deploy-api.ps1 -WhatIf
 ```
+
+   Then the real upload:
 
 ```powershell
-dotnet publish src/CityGuide.Web -c Release -o publish
+.\deploy\deploy-api.ps1
 ```
 
-   If the site has no .NET 10 (step 1.2), publish self-contained instead:
-
-```powershell
-dotnet publish src/CityGuide.Web -c Release -r win-x64 --self-contained -o publish
-```
-
-3. Upload: put a file named `app_offline.htm` (any short text) in the site root first, which stops the app so its
-   files aren't locked. Upload **the contents** of the `publish` folder to the site root, then delete `app_offline.htm`.
-   - With Web Deploy / Visual Studio publish, **keep "remove additional files" off**, or exclude `App_Data`. Otherwise
-     it deletes the photos and keys.
-   - Never upload over `appsettings.Production.json`. It isn't in `publish`, so a normal upload leaves it alone.
-4. **Photos from the live site:** copy the existing `uploads` folder from the current host into `App_Data\uploads`.
+   It ends with "the API is up and reaches the database". Before the `api` DNS record exists (step 4) that last check
+   can't succeed yet. Then run it again after step 4, or check the address the panel gives you for the site.
+4. **Photos from the live site:** copy the existing `uploads` folder from the current host into `App_Data\uploads`
+   (File Manager or FTP). The scripts never touch `App_Data`.
 
 **Check:** `http://api.example.com/healthz` shows `ok`. If it shows `unavailable`, the database can't be reached (go back to 3.1).
 If the site doesn't start, set `stdoutLogEnabled="true"` in the server's `web.config`, load the page once, read
@@ -97,29 +119,26 @@ If the site doesn't start, set `stdoutLogEnabled="true"` in the server's `web.co
 1. **DNS** → add `A` record `api` → the SmarterASP IP from step 1.3, **DNS only (grey cloud)** for now.
 2. SmarterASP panel → **SSL** → issue the free **Let's Encrypt** certificate for `api.example.com`.
 3. Back in Cloudflare, switch the `api` record to **Proxied (orange cloud)**. Under **SSL/TLS**, the mode must be **Full (strict)**.
-4. *(your PC)* in `frontend/wrangler.jsonc`, set `"API_URL": "https://api.example.com"`. Then:
+4. *(your PC)* log in to Cloudflare once. A browser window opens and you approve it there:
 
 ```powershell
-cd frontend; npx wrangler login
+cd frontend; npx wrangler login; cd ..
 ```
+
+   Then deploy and store the key (paste the frontend key from step 0 when it asks):
 
 ```powershell
-npx wrangler secret put FRONTEND_KEY
+.\deploy\deploy-frontend.ps1 -SetKey
 ```
 
-   (Paste the frontend key from step 0 when it asks.)
-
-```powershell
-npm run deploy
-```
-
-   It prints the test address, like `https://cityguide-frontend.YOURNAME.workers.dev`.
+   It prints the test address, like `https://cityguide-frontend.YOURNAME.workers.dev`. Put it in `WorkersDevUrl` in
+   `deploy\deploy.settings.json`.
 5. Cloudflare → **Turnstile** → your widget → **Hostnames**: add that `workers.dev` host for now, so the forms can be tested.
 
-**Check** *(your PC, in `frontend`)*: every line says PASS:
+**Check** *(your PC)*: deploy again so the smoke test runs, and every line must say PASS:
 
 ```powershell
-node scripts/smoke.mjs https://cityguide-frontend.YOURNAME.workers.dev https://api.example.com
+.\deploy\deploy-frontend.ps1
 ```
 
 Then on your phone, open the `workers.dev` address: browse, search, open a place, log in to `/admin` (with the 2-step
@@ -139,13 +158,13 @@ code), and send one test suggestion. Delete the test suggestion in `/admin/sugge
 
 1. Cloudflare → DNS: the main domain (`example.com`, and `www` if you use it) must have a **Proxied (orange)** record.
    It has one already if the current site runs behind Cloudflare.
-2. *(your PC)* in `frontend/wrangler.jsonc`, uncomment `routes` and put your domain. Then deploy (from `frontend`):
+2. *(your PC)* set `"Live": true` in `deploy\deploy.settings.json`, then:
 
 ```powershell
-npm run deploy
+.\deploy\deploy-frontend.ps1
 ```
 
-   From now on, `example.com` is answered by the Worker.
+   From now on, `example.com` is answered by the Worker. Keep `"Live": true` for every later deploy.
 3. On the server, set `"ApiOnly": true` in `appsettings.Production.json`, then restart the site in the panel (or
    upload `app_offline.htm` and delete it again). The API host now answers only the API, photos, sitemap, robots.txt,
    manifest and `/healthz`. The old pages answer 404 there.
@@ -174,8 +193,9 @@ All PASS, including "fast repeated searches get 429" and "the old Razor pages ar
 
 ## Rollback (if something is badly wrong)
 
-1. Cloudflare → Workers → cityguide-frontend → **Settings → Domains & Routes**: delete the `example.com/*` route (or
-   comment `routes` out and deploy again). The main domain goes back to whatever served it before, within seconds.
+1. Cloudflare → Workers → cityguide-frontend → **Settings → Domains & Routes**: delete the `example.com/*` route,
+   and set `"Live": false` in `deploy\deploy.settings.json` so the next deploy doesn't add it back. The main domain goes
+   back to whatever served it before, within seconds.
 2. If the old Razor site is on this same SmarterASP site, set `"ApiOnly": false` and restart.
 3. Data: the database was migrated in step 3. If the old site misbehaves with it, restore the Azure backup to the
    time you noted in step 0.

@@ -6,7 +6,7 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "typecheck": "wrangler types && react-router typegen && tsc -b",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "node -e \"console.error('Deploy with ..\\\\deploy\\\\deploy-frontend.ps1 (it sets API_URL and the route). See docs/SWITCHOVER.md.');process.exit(1)\"",
     "preview": "npm run build && vite preview",
     "cf-typegen": "wrangler types",
     "postinstall": "wrangler types",

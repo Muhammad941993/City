@@ -491,3 +491,6 @@ appsettings.Production.json
 appsettings.Local.json
 *.env
 !deploy/*.env.example
+
+# Deploy settings for deploy-api.ps1 / deploy-frontend.ps1 (server names, user names). Passwords are never stored.
+deploy/deploy.settings.json

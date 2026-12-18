@@ -518,3 +518,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** The main domain needs a proxied DNS record even though the Worker answers everything.
 - **Revisit if:** The old site is gone for good. A custom domain is then slightly simpler.
 - **Learn more:** Glossary "Worker route"; `docs/SWITCHOVER.md` steps 6 and Rollback.
+
+## 043 – Deploy from the terminal with two PowerShell scripts (Web Deploy for the API, Wrangler for the Worker)
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Context:** The owner wants to deploy from the terminal, not by uploading files by hand. The API goes to SmarterASP.NET (IIS), the pages to a Cloudflare Worker (decision 041).
+- **Options considered:** A – Web Deploy (`msdeploy.exe`, already installed on the owner's PC; SmarterASP.NET supports it) / B – FTP upload with `curl.exe` / C – Visual Studio's Publish button.
+- **Decision:** A, in `deploy/deploy-api.ps1`, and `deploy/deploy-frontend.ps1` for the Worker. Both run the tests first and check the result at the end (`/healthz`, smoke test). Addresses and user names live in `deploy/deploy.settings.json` (git-ignored). Passwords are asked for each run and never stored. Web Deploy runs with AppOffline (no locked files), DoNotDelete, and skips for `appsettings.Production.json`, `App_Data` and `logs`. The Worker script passes `API_URL` and, once `"Live": true`, the route of decision 042 on the command line, so `wrangler.jsonc` needs no edits. `npm run deploy` now refuses and points to the script.
+- **Why:** Web Deploy copies only changed files and protects server-only files by rule. FTP can do neither, so one wrong upload could overwrite the server's secrets or delete photos. Tested locally against a stand-in folder: photo, settings file and extra file all survived.
+- **Trade-offs:** Windows-only scripts. The Web Deploy password is briefly visible in the PC's process list while the upload runs. Publishing also drops the Linux/Mac image libraries (about 140 MB down to 41 MB).
+- **Revisit if:** Deploys move to CI (GitHub Actions), or the API leaves IIS.
+- **Learn more:** Glossary "Web Deploy (msdeploy)"; `docs/SWITCHOVER.md` ("The two deploy scripts").

@@ -192,6 +192,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** The 6-digit code an authenticator app shows, recomputed every 30 seconds from a secret key shared once (by QR code) and the current time. Server and phone both compute it, so nothing is sent to your phone.
 **In this project:** Admin 2-step login; the phone's clock must be correct (decision 019).
 
+### Web Deploy (msdeploy)
+**What it is:** Microsoft's tool for copying a website to an IIS server. It compares the two sides and copies only what changed, and rules can tell it never to delete or overwrite certain files.
+**In this project:** `deploy/deploy-api.ps1` uses it to upload the API to SmarterASP.NET without touching the server's settings, photos or keys (decision 043).
+
 ### Worker (Cloudflare) and Wrangler
 **What it is:** A Worker is a small program that runs on Cloudflare's servers worldwide, close to each visitor, and answers web requests. Wrangler is Cloudflare's command-line tool to run, configure and upload Workers.
 **In this project:** `frontend/` is one Worker (`cityguide-frontend`), configured in `frontend/wrangler.jsonc` (decisions 026, 030).
