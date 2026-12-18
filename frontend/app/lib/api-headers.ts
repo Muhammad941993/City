@@ -15,7 +15,8 @@ export const VOTE_COOKIE = "cg.votes";
  */
 export function apiHeaders(request: Request, key: string | undefined): Headers {
   const h = new Headers({ Accept: "application/json" });
-  if (key) h.set(KEY_HEADER, key);
+  const cleanKey = cleanSecret(key);
+  if (cleanKey) h.set(KEY_HEADER, cleanKey);
 
   const ip = request.headers.get("CF-Connecting-IP");
   if (ip) h.set(VISITOR_IP_HEADER, ip);
@@ -76,4 +77,12 @@ export function readCookie(header: string | null, name: string): string | null {
     if (eq > 0 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
   }
   return null;
+}
+
+/**
+ * The key as stored, without an invisible byte-order mark or spaces around it. A Windows pipe once stored the
+ * secret with a leading BOM, which made the header invalid and every API call fail with 502.
+ */
+export function cleanSecret(key: string | undefined): string {
+  return (key ?? "").replace(/^\uFEFF/, "").trim();
 }

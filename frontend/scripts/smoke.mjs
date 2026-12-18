@@ -1,16 +1,18 @@
 // Smoke test for a running City Guide: the Worker's pages and, optionally, the API host behind it.
 //
-//   node scripts/smoke.mjs <site-url> [api-url] [--rate]
+//   node scripts/smoke.mjs <site-url> [api-url] [--rate] [--api-only]
 //
 //   node scripts/smoke.mjs http://localhost:4173                                  (local build, `npm run preview`)
 //   node scripts/smoke.mjs https://cityguide-frontend.ACCOUNT.workers.dev https://api.example.com
 //   node scripts/smoke.mjs https://example.com https://api.example.com --rate     (also proves the rate limit works)
 //
+// --api-only (after the switch, Frontend__ApiOnly=true) also checks that the old Razor pages are gone from the API host.
 // --rate sends ~30 quick searches and expects a 429 ("too many requests"). It blocks YOUR address for about a minute.
 // Exit code 0 = all checks passed. Read-only: it never submits a form or logs in.
 
 const args = process.argv.slice(2);
 const rate = args.includes("--rate");
+const apiOnly = args.includes("--api-only");
 const [site, api] = args.filter((a) => !a.startsWith("--")).map((u) => u?.replace(/\/$/, ""));
 if (!site) {
   console.error("usage: node scripts/smoke.mjs <site-url> [api-url] [--rate]");
@@ -107,8 +109,10 @@ if (api) {
   check(noKey.res.status === 403, "the API refuses calls without the frontend key", `got ${noKey.res.status}`);
   const forged = await get(api + "/api/v1/site", BROWSER, { "X-Frontend-Key": "guess", "X-Visitor-IP": "203.0.113.9" });
   check(forged.res.status === 403, "a wrong key is refused too", `got ${forged.res.status}`);
-  const oldPage = await get(api + "/directory");
-  check(oldPage.res.status === 404, "the old Razor pages are not served on the API host", `got ${oldPage.res.status}`);
+  if (apiOnly) {
+    const oldPage = await get(api + "/directory");
+    check(oldPage.res.status === 404, "the old Razor pages are not served on the API host", `got ${oldPage.res.status}`);
+  }
 }
 
 if (rate) {

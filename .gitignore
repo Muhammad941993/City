@@ -492,8 +492,9 @@ appsettings.Local.json
 *.env
 !deploy/*.env.example
 
-# Deploy settings for deploy-api.ps1 / deploy-frontend.ps1 (server names, user names). Passwords are never stored.
-deploy/deploy.settings.json
 
 # Database backups made by deploy/backup-database.ps1 (real data: never commit)
 backups/
+
+# All deploy settings and secrets for SmarterASP.NET + Cloudflare (decision 045). Never commit.
+.env.smarter

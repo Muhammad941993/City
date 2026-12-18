@@ -52,6 +52,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A library that lets C# code read and write a database using objects instead of hand-written SQL.
 **In this project:** `AppDbContext` in `src/CityGuide.Web/Data`; providers are Npgsql (PostgreSQL) or in-memory (decision 002).
 
+### Env file (.env.smarter)
+**What it is:** A plain text file of `NAME=value` lines holding settings and secrets for one place the app runs. It stays on your PC and is never committed.
+**In this project:** `.env.smarter` in the project root holds every deploy setting. `deploy-api.ps1` writes the API's lines into the server's `web.config` (decision 045).
+
 ### Feature flag
 **What it is:** An on/off switch that shows or hides a feature without changing code.
 **In this project:** The `FeatureSettings` table, managed at `/admin/settings` (decision 003).
@@ -75,6 +79,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### IIS (Internet Information Services)
 **What it is:** Microsoft's web server on Windows. It starts the .NET app and passes requests to it; its settings for one site live in `web.config`.
 **In this project:** SmarterASP.NET runs the API on IIS (decision 041); `src/CityGuide.Web/web.config` raises the upload size cap.
+
+### InProcess / OutOfProcess (IIS hosting model)
+**What it is:** Two ways IIS can run an ASP.NET Core app. InProcess: inside IIS's own worker (a bit faster, but on shared hosting only one such app fits). OutOfProcess: the app runs as its own program and IIS passes each request on to it.
+**In this project:** City runs OutOfProcess on SmarterASP.NET, because the owner's Edu API already uses the InProcess slot (decision 046).
 
 ### In-memory database
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.

@@ -540,3 +540,25 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** No Azure point-in-time restore. Backups are now ours: `deploy/backup-database.ps1` (pg_dump to the owner's PC) plus the host's own backups if the plan has them. Content from the old site is not carried over.
 - **Revisit if:** The shared database gets too slow or too small for the plan, or backups are missed.
 - **Learn more:** `docs/SWITCHOVER.md` ("Backups", step 4b); glossary "pg_dump". Supersedes 025.
+
+## 045 – One local `.env.smarter` for all deploy settings, written into web.config; folder paths relative to the site
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Context:** Decision 043 kept the API's secrets in an `appsettings.Production.json` uploaded by hand with File Manager, the deploy details in a separate JSON file, and asked for passwords on each run. The owner asked why the settings don't come from an env file. Their Edu project deploys to SmarterASP.NET that way and it works.
+- **Options considered:** A – one git-ignored `.env.smarter` at the project root. The API settings (names with `__`) are written into the uploaded `web.config` as environment variables on every deploy, and Web Deploy reads the panel's `.PublishSettings` file (like Edu) / B – keep the hand-uploaded settings file.
+- **Decision:** A. Same file format and names as Edu. The publish folder, whose `web.config` then holds the secrets, is deleted from the PC after each deploy. `deploy-frontend.ps1 -SetKey` pipes `Frontend__Secret` to Wrangler, so it's never shown. `backup-database.ps1` reads the database login from the connection string. Folder settings may now be relative to the site folder, so `Images__UploadPath=App_Data/uploads` and `DataProtection__KeysPath=App_Data/keys` work without the server's `h:\root\...` path, and the app creates both folders. The smoke test checks "old pages hidden on the API host" only with `--api-only`, after the switch.
+- **Why:** One place for everything, nothing uploaded by hand, and a deploy can't lose or forget a setting. It's the same method in both projects. Tested locally: parsing (connection strings with `=`, Arabic, quotes), the `.PublishSettings` reading, escaping in `web.config`, and the published app creating `App_Data` and serving photos from it (while `App_Data/keys` answers 404).
+- **Trade-offs:** Passwords now sit in one file on the PC (git-ignored; keep a copy in a password manager), and in `web.config` on the server. The default photo folder setting changed from `uploads` to `wwwroot/uploads` (same place).
+- **Revisit if:** Deploys move to CI (secrets then go into the CI's secret store).
+- **Learn more:** `deploy/env.smarter.example`, `deploy/common.ps1`; `tests/CityGuide.Tests/AppPathsTests.cs`. Updates 043.
+
+## 046 – The API runs OutOfProcess on SmarterASP.NET
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Context:** The first deploy uploaded fine, but the site answered "503 Application Shutting Down" and wrote no log. The SmarterASP.NET panel (Application & Runtime → .NET Core Mode) says: "To host multiple ASP.NET Core apps, use OutOfProcess hosting model in all core apps." The owner's Edu API already runs InProcess on the same account.
+- **Options considered:** A – City runs OutOfProcess (its own `dotnet` process behind IIS) / B – switch every app on the account, Edu included, to OutOfProcess / C – a second hosting account.
+- **Decision:** A: `hostingModel="outofprocess"` in `src/CityGuide.Web/web.config`. Edu is not touched.
+- **Why:** The smallest change that works. Verified: after the change the app started, ran all migrations on the empty database and `/healthz` said `ok`. Visitor addresses stay right, because IIS passes the real address to the app and the Worker's own `X-Visitor-IP` check (FrontendGate) is unchanged.
+- **Trade-offs:** One extra local hop (IIS → the app's own process) per request, a few milliseconds. If Edu ever fails to start with City running, switch Edu to OutOfProcess too (option B).
+- **Revisit if:** The site moves to its own server or a plan that hosts one app per account.
+- **Learn more:** `deploy/deploy-api.ps1 -Diagnose` (turns on the startup log and downloads it); glossary "IIS".

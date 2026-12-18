@@ -84,7 +84,7 @@ the Worker (040), the site-info cache that halves API calls per page (039), the 
 for IIS (041), `web.config`, the switch by Worker route (042), and a smoke-test script (`frontend/scripts/smoke.mjs`). All tests
 pass (257 .NET, 33 frontend), and the full site was checked locally through the built Worker. **The step-by-step runbook is
 `docs/SWITCHOVER.md`.** Deploys run from the terminal: `deploy/deploy-api.ps1` (Web Deploy to SmarterASP.NET) and
-`deploy/deploy-frontend.ps1` (Wrangler), decision 043; both were dry-run locally on 2026-12-18. Not done: everything on SmarterASP.NET and Cloudflare (needs the owner's accounts), and the Razor removal.
+`deploy/deploy-frontend.ps1` (Wrangler), decision 043, with every setting in one local `.env.smarter` (decision 045); tested locally on 2026-12-18. Not done: everything on SmarterASP.NET and Cloudflare (needs the owner's accounts), and the Razor removal.
 
 - DNS: `yourcity.com` → Worker (route), `api.yourcity.com` → SmarterASP.NET. (No nginx on IIS; see decision 041.)
 - Check SEO (Search Console, Rich Results Test), speed on a real phone, Workers CPU time.

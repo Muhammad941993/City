@@ -1,14 +1,13 @@
 <#
 .SYNOPSIS
-  Copies the whole database from SmarterASP.NET to a file on this PC (decision 044).
+  Copies the whole database from SmarterASP.NET to a file on this PC (decisions 044, 045).
 
 .EXAMPLE
   .\deploy\backup-database.ps1            # writes backups\cityguide-YYYYMMDD-HHmm.dump
 
 .NOTES
-  Needs the PostgreSQL command-line tools on this PC (pg_dump), version equal to or newer than the server's, and
-  the "Database" block in deploy\deploy.settings.json. The database password is asked for each time, or read from
-  the environment variable CITYGUIDE_DB_PASSWORD; it is never written to disk.
+  Reads the database login from ConnectionStrings__Default in .env.smarter. Needs the PostgreSQL command-line tools on
+  this PC (pg_dump), with a version equal to or newer than the server's, and remote access on for the database.
   Run it at least once a week, and always before a deploy that changes the database. Keep copies somewhere other than
   this PC too (cloud drive, USB disk).
 
@@ -20,12 +19,25 @@ param()
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$settings = Read-DeploySettings
-$db = $settings.Database
-foreach ($key in 'Host', 'Name', 'User') {
-    if (-not $db.$key -or $db.$key -match '^YOUR|FROM_PANEL') { throw "Set Database.$key in deploy\deploy.settings.json." }
+$values = Read-SmarterEnv
+$cs = New-Object System.Data.Common.DbConnectionStringBuilder
+# PowerShell treats this object as a dictionary, so `.ConnectionString = ` would only add a key: call the setter.
+$cs.set_ConnectionString((Get-Required $values 'ConnectionStrings__Default'))
+function Get-Part([string[]]$names) {
+    foreach ($n in $names) { if ($cs.ContainsKey($n) -and $cs[$n]) { return [string]$cs[$n] } }
+    return $null
 }
-$port = if ($db.Port) { $db.Port } else { 5432 }
+$db = @{
+    Host     = Get-Part 'Host', 'Server'
+    Port     = Get-Part 'Port'
+    Name     = Get-Part 'Database'
+    User     = Get-Part 'Username', 'User Id', 'User'
+    Password = Get-Part 'Password'
+}
+if (-not $db.Port) { $db.Port = '5432' }
+foreach ($k in 'Host', 'Name', 'User', 'Password') {
+    if (-not $db[$k]) { throw "ConnectionStrings__Default in .env.smarter has no $k." }
+}
 
 # pg_dump from PATH, or from a standard PostgreSQL install (newest version first).
 $pgDump = (Get-Command pg_dump -ErrorAction SilentlyContinue).Source
@@ -39,20 +51,13 @@ $folder = Join-Path $RepoRoot 'backups'
 New-Item -ItemType Directory -Force $folder | Out-Null
 $file = Join-Path $folder ("cityguide-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmm'))
 
-$password = $env:CITYGUIDE_DB_PASSWORD
-if (-not $password) {
-    $secure = Read-Host "Database password for $($db.User)" -AsSecureString
-    $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
-}
-
 Write-Step "Backing up '$($db.Name)' from $($db.Host)"
-$env:PGPASSWORD = $password   # for pg_dump only; removed again below
+$env:PGPASSWORD = $db.Password   # for pg_dump only; removed again below
 try {
     # -Fc: compressed custom format (pg_restore can restore all or part of it). No owner/permissions: restores anywhere.
-    Invoke-Checked 'pg_dump' { & $pgDump -h $db.Host -p $port -U $db.User -d $db.Name -Fc --no-owner --no-privileges -f $file }
+    Invoke-Checked 'pg_dump' { & $pgDump -h $db.Host -p $db.Port -U $db.User -d $db.Name -Fc --no-owner --no-privileges -f $file }
 } finally {
     Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-    $password = $null
 }
 
 $size = [math]::Round((Get-Item $file).Length / 1KB)

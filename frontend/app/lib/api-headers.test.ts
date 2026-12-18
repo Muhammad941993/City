@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiHeaders, KEY_HEADER, readCookie, VISITOR_IP_HEADER, voteSetCookie } from "./api-headers";
+import { apiHeaders, cleanSecret, KEY_HEADER, readCookie, VISITOR_IP_HEADER, voteSetCookie } from "./api-headers";
 
 const visitor = (headers: Record<string, string>) => new Request("https://city.example/", { headers });
 
@@ -74,5 +74,18 @@ describe("isSameOrigin", () => {
     expect(isSameOrigin(post("https://city.example"))).toBe(true);
     expect(isSameOrigin(post("https://evil.example"))).toBe(false);
     expect(isSameOrigin(post("null"))).toBe(false);
+  });
+});
+
+describe("cleanSecret", () => {
+  it("drops a byte-order mark and spaces a Windows pipe can add", () => {
+    expect(cleanSecret("\uFEFFabc123")).toBe("abc123");
+    expect(cleanSecret("  abc123\r\n")).toBe("abc123");
+    expect(cleanSecret(undefined)).toBe("");
+  });
+
+  it("sends a clean, ASCII-only key header", () => {
+    const h = apiHeaders(new Request("https://x.test/"), "\uFEFFabc123");
+    expect(h.get("X-Frontend-Key")).toBe("abc123");
   });
 });

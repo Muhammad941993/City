@@ -50,7 +50,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAut
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
 {
     builder.Services.AddDataProtection()
-        .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+        .PersistKeysToFileSystem(new DirectoryInfo(AppPaths.Resolve(keysPath, builder.Environment.ContentRootPath)))
         .SetApplicationName("CityGuide");
 }
 
@@ -176,14 +176,15 @@ app.UseStaticFiles(new StaticFileOptions
     },
 });
 
-// An absolute Images:UploadPath (recommended in production) lives outside wwwroot.
+// An upload folder outside wwwroot (production: App_Data/uploads, or an absolute path) is served at /uploads too.
 var imageOptions = app.Services.GetRequiredService<IOptions<ImageOptions>>().Value;
-if (Path.IsPathRooted(imageOptions.UploadPath))
+var uploadsRoot = AppPaths.Resolve(imageOptions.UploadPath, app.Environment.ContentRootPath);
+if (!AppPaths.IsInside(uploadsRoot, app.Environment.WebRootPath))
 {
-    Directory.CreateDirectory(imageOptions.UploadPath);
+    Directory.CreateDirectory(uploadsRoot);
     app.UseStaticFiles(new StaticFileOptions
     {
-        FileProvider = new PhysicalFileProvider(imageOptions.UploadPath),
+        FileProvider = new PhysicalFileProvider(uploadsRoot),
         RequestPath = "/uploads",
         OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable",
     });

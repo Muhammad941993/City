@@ -30,7 +30,7 @@ public class ImageStore
     public ImageStore(IOptions<ImageOptions> opt, IWebHostEnvironment env)
     {
         _opt = opt.Value;
-        _root = Path.IsPathRooted(_opt.UploadPath) ? _opt.UploadPath : Path.Combine(env.WebRootPath, _opt.UploadPath);
+        _root = AppPaths.Resolve(_opt.UploadPath, env.ContentRootPath);
         Directory.CreateDirectory(_root);
     }
 
