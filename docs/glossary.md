@@ -146,7 +146,7 @@ Terms used in this project, explained simply. Alphabetical.
 
 ### pg_dump
 **What it is:** PostgreSQL's built-in tool that writes the whole database out as a text file of SQL commands; replaying that file (with `psql`) rebuilds the database.
-**In this project:** Run nightly by `deploy/backup.sh` (decision 020).
+**In this project:** `deploy/backup-database.ps1` copies the SmarterASP.NET database to your PC in the compressed format, which `pg_restore` reads back (decision 044). `deploy/backup.sh` did the same nightly on a Linux server (decision 020).
 
 ### Preview token
 **What it is:** A random key that stands for a file the server has checked but not yet saved. The visitor (or admin) confirms with the key instead of uploading the file twice; it expires, and works once.

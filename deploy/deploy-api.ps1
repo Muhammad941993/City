@@ -97,7 +97,7 @@ try {
     if (Wait-ForOk "$($settings.ApiUrl)/healthz" 'ok' 120) {
         Write-Ok 'the API is up and reaches the database'
     } else {
-        throw "/healthz did not say 'ok'. 'unavailable' = the database cannot be reached (Azure firewall, port 5432). No answer = the app did not start: turn on stdoutLogEnabled in the server's web.config and read logs\stdout_*.log (docs/SWITCHOVER.md, step 3)."
+        throw "/healthz did not say 'ok'. 'unavailable' = the database cannot be reached (check the connection string in the server's appsettings.Production.json). No answer = the app did not start: turn on stdoutLogEnabled in the server's web.config and read logs\stdout_*.log (docs/SWITCHOVER.md, step 3)."
     }
 } finally {
     Pop-Location

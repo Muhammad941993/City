@@ -2,16 +2,19 @@
 
 Phase 5 of `docs/frontend-plan.md`. After this, visitors open `example.com`, which is answered by the **Cloudflare Worker**
 (the React pages). The Worker gets its data from the **.NET API at `api.example.com` on SmarterASP.NET**, and the API uses
-the **Azure PostgreSQL** database. Decisions 039 to 042 explain the choices.
+a **PostgreSQL database on SmarterASP.NET** too, which starts empty. Decisions 039 to 044 explain the choices.
 
 ```
 Visitor ─> example.com  (Cloudflare Worker, route example.com/*)
               │  server-to-server: X-Frontend-Key + X-Visitor-IP
               ▼
            api.example.com  (Cloudflare proxy, orange cloud) ─> SmarterASP.NET (IIS, .NET API)
-              ▼
-           Azure PostgreSQL (cityguidedb)
+                                                                   ▼
+                                                                SmarterASP.NET PostgreSQL (same data center)
 ```
+
+The old site and its Azure database are not touched. They keep running until the switch in step 6, which makes
+rollback simple.
 
 **How to use it:** do the steps in order. Each step ends with a **Check**, and you don't continue until it passes.
 Text in `CAPITALS` is yours to fill in. Replace `example.com` with your domain everywhere. Commands marked
@@ -29,6 +32,7 @@ first problem, and checks the result at the end.
 |---|---|
 | `.\deploy\deploy-api.ps1` | .NET tests → publish → **Web Deploy** upload to SmarterASP.NET (only changed files; never touches `appsettings.Production.json`, `App_Data` or `logs`) → waits until `api.../healthz` says `ok`. Options: `-WhatIf` (list changes, upload nothing), `-PublishOnly`, `-SkipTests`. |
 | `.\deploy\deploy-frontend.ps1` | type check + frontend tests → build → `wrangler deploy` (with your `ApiUrl`, and the route to your domain once `"Live": true`) → smoke test. Options: `-SetKey` (store the frontend key as the Worker secret), `-DryRun`, `-SkipTests`, `-SkipSmoke`. |
+| `.\deploy\backup-database.ps1` | Copies the whole database to `backups\cityguide-DATE.dump` on your PC (see "Backups" below). |
 
 One-time setup *(your PC)*:
 
@@ -52,9 +56,10 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy-api.ps1
 | You need | Where |
 |---|---|
 | Frontend key | *(your PC)* `-join ((1..32) | % { '{0:x2}' -f (Get-Random -Max 256) })` prints 64 hex characters. Save it in your password manager. It goes in exactly two places: the API settings (step 2) and the Worker secret (step 4). |
-| Database login | The Azure PostgreSQL user and password the live site uses now. |
+| Admin password | A new long password (12+ characters) for the admin account the app creates in the empty database. Save it in your password manager. |
 | Turnstile keys | Cloudflare → Turnstile → your widget (site key + secret key). |
-| A backup | Azure keeps automatic backups (point-in-time restore, 7 days). Before step 3, note the time: if anything goes wrong with the data, you restore to that moment in Azure Portal → cityguidedb → **Restore**. |
+| Your places list | The spreadsheet of real places, in the template from `/admin/import`. You import it in step 4b, because the new database starts empty. |
+| PostgreSQL tools (for backups) | The free PostgreSQL **command-line tools** on your PC, for `backup-database.ps1`. Install them from postgresql.org (Windows installer, tick only "Command Line Tools"), with a version at least as new as SmarterASP.NET's PostgreSQL. |
 
 ## 1. SmarterASP.NET: the site for the API
 
@@ -66,15 +71,19 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy-api.ps1
 4. **File Manager:** in the site root, create `App_Data\uploads` and `App_Data\keys`. Use the panel's **permissions**
    option to give the site **write** access to `App_Data` (ask support for "write permission for the application
    pool on App_Data" if you can't find it). Note the full path of the site root, like `h:\root\home\USER\www\SITE`.
+5. **Databases → PostgreSQL:** create a database and its user. Note the **server name (host)**, **port**, **database
+   name**, **user** and **password**. Put host, port, name and user under `Database` in `deploy\deploy.settings.json`
+   (never the password). If the panel has a "remote access" switch for the database, turn it on: the backup script
+   connects from your PC.
 
-**Check:** the site exists, `api.example.com` is bound to it, and `App_Data` is writable.
+**Check:** the site exists, `api.example.com` is bound to it, `App_Data` is writable, and the database exists.
 
 ## 2. Settings file on the server (secrets live only here)
 
 1. Copy `deploy/smarterasp/appsettings.Production.example.json` to a new file named `appsettings.Production.json` on
    your PC, **outside the project folder**.
 2. Fill it in:
-   - `ConnectionStrings:Default`: the Azure host, database, user and password. Keep `SSL Mode=Require`.
+   - `ConnectionStrings:Default`: the host, port, database, user and password from step 1.5.
    - `Site:BaseUrl`: `https://example.com`, the **main** domain, not the `api.` one. The sitemap and the canonical
      links use this address.
    - `Images:UploadPath` and `DataProtection:KeysPath`: the full paths of the two folders from step 1.
@@ -82,18 +91,18 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy-api.ps1
    - `Turnstile`: both keys.
    - `Frontend:Secret`: the frontend key from step 0. Leave `ApiOnly` **false** for now.
    - `ReverseProxy:TrustForwardedHeaders`: keep **false** (nothing in front of IIS sets that header).
-   - `Admin:Password`: leave empty. The admin account already exists in the database.
+   - `Admin:Email` and `Admin:Password`: your email and the new admin password from step 0. On its first start the
+     app creates this account in the empty database. It refuses to start while the password still says `CHANGE_ME`.
 3. Upload it to the **site root** with File Manager.
 
-## 3. Database access and the first upload of the API
+## 3. The first upload of the API
 
-1. **Azure Portal** → cityguidedb → **Networking** → add a firewall rule for SmarterASP.NET's **outgoing** IP address.
-   Ask their support: "What outgoing IP address does my site use to connect to an external PostgreSQL server on
-   port 5432?" Also ask them to confirm that outgoing connections to port 5432 are allowed on your plan.
-2. SmarterASP.NET control panel → your site → **Web Deploy**: turn it on and note the **service URL**, **site name**
+On its first start the app creates the tables, the categories, placeholder districts and your admin account by itself.
+
+1. SmarterASP.NET control panel → your site → **Web Deploy**: turn it on and note the **service URL**, **site name**
    and **user name**. Put them under `SmarterAsp` in `deploy\deploy.settings.json`, and set `ApiUrl`.
    If the site has no .NET 10 (step 1.2), set `"SelfContained": true`.
-3. *(your PC)* first a test run that lists what would change and uploads nothing:
+2. *(your PC)* first a test run that lists what would change and uploads nothing:
 
 ```powershell
 .\deploy\deploy-api.ps1 -WhatIf
@@ -107,10 +116,9 @@ powershell -ExecutionPolicy Bypass -File deploy\deploy-api.ps1
 
    It ends with "the API is up and reaches the database". Before the `api` DNS record exists (step 4) that last check
    can't succeed yet. Then run it again after step 4, or check the address the panel gives you for the site.
-4. **Photos from the live site:** copy the existing `uploads` folder from the current host into `App_Data\uploads`
-   (File Manager or FTP). The scripts never touch `App_Data`.
 
-**Check:** `http://api.example.com/healthz` shows `ok`. If it shows `unavailable`, the database can't be reached (go back to 3.1).
+**Check:** `http://api.example.com/healthz` shows `ok`. If it shows `unavailable`, the app can't reach the database:
+re-check the connection string from step 2 against the panel's database page.
 If the site doesn't start, set `stdoutLogEnabled="true"` in the server's `web.config`, load the page once, read
 `logs\stdout_*.log`, then set it back to `false`.
 
@@ -141,8 +149,25 @@ cd frontend; npx wrangler login; cd ..
 .\deploy\deploy-frontend.ps1
 ```
 
-Then on your phone, open the `workers.dev` address: browse, search, open a place, log in to `/admin` (with the 2-step
-code), and send one test suggestion. Delete the test suggestion in `/admin/suggestions` afterwards.
+## 4b. First login and content (on the test address, before the switch)
+
+The new database is empty, so fill it before visitors see it. Do this on the `workers.dev` address:
+
+1. `/admin/login`: log in with the admin email and password from step 2.
+2. `/admin/security`: turn on 2-step login (scan the QR code) and **save the 10 recovery codes** somewhere safe.
+3. `/admin/settings`: set the city name and the WhatsApp number. Choose whether Properties, Photos and Suggestions are on.
+4. `/admin/taxonomy`: replace the placeholder districts with the real ones, and adjust categories if needed.
+5. `/admin/import`: download the template, fill in the places, upload, read the preview, confirm.
+6. **Remove the admin password from the server:** empty `Admin:Password` in `appsettings.Production.json` and restart
+   the site. The account already exists, so the password no longer needs to sit on the server's disk.
+7. First backup *(your PC)*:
+
+```powershell
+.\deploy\backup-database.ps1
+```
+
+**Check:** on your phone, open the `workers.dev` address: browse, search, open a place, call and WhatsApp buttons work,
+and logging in to `/admin` asks for the 6-digit code. Send one test suggestion, then delete it in `/admin/suggestions`.
 
 ## 5. Rate limits (who protects what)
 
@@ -196,12 +221,31 @@ All PASS, including "fast repeated searches get 429" and "the old Razor pages ar
 1. Cloudflare → Workers → cityguide-frontend → **Settings → Domains & Routes**: delete the `example.com/*` route,
    and set `"Live": false` in `deploy\deploy.settings.json` so the next deploy doesn't add it back. The main domain goes
    back to whatever served it before, within seconds.
-2. If the old Razor site is on this same SmarterASP site, set `"ApiOnly": false` and restart.
-3. Data: the database was migrated in step 3. If the old site misbehaves with it, restore the Azure backup to the
-   time you noted in step 0.
+2. The old site and its Azure database were never touched, so they work as before. Changes made on the new site
+   meanwhile (new places, suggestions) are only in the new database.
+
+## Backups (decision 044)
+
+The database lives on shared hosting, so keep your own copies:
+
+- **Every week**, and **before every API deploy that changes the database** (a new migration):
+
+```powershell
+.\deploy\backup-database.ps1
+```
+
+  It writes `backups\cityguide-DATE.dump` on your PC. Git ignores that folder. Copy the file somewhere else too
+  (cloud drive, USB disk).
+- **Photos** are files in `App_Data\uploads` on the server, not in the database. Download that folder now and then
+  (File Manager → zip and download, or FTP).
+- Check whether your SmarterASP.NET plan includes automatic backups (control panel → Backup), and turn them on if it does.
+- **Test a restore once:** create a second, empty database in the panel and restore into it with the `pg_restore` line
+  at the top of `deploy\backup-database.ps1`, then delete that test database.
 
 ## Later (after a quiet week)
 
+- **Azure:** the old database (`cityguidedb`) is no longer used. Stop it in the Azure Portal so it costs nothing.
+  Delete it only after a month without problems, because deleting can't be undone.
 - Remove the Razor pages from the code. The API keeps `/healthz`. This is a large deletion, so it's done as its own
   change, and you confirm it first.
 - The Linux/nginx files (`docs/LAUNCH.md`, `deploy/nginx.conf`, the systemd and backup files) are only for a Linux

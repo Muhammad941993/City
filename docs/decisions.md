@@ -324,7 +324,7 @@ Status: Accepted · Asked user · Superseded by NNN
 
 ## 025 – Azure database size: Burstable B1ms (free tier), fall back to B2s
 - **Date:** 2026-12-01
-- **Status:** Asked user
+- **Status:** Asked user · Superseded by 044
 - **Context:** The Azure PostgreSQL server `cityguidedb` (resource group `city-rg`) was on Standard_B2s, which the Azure free account does not cover. A first resize attempt hung for about 45 minutes, then timed out and rolled back by itself. The server was then stopped.
 - **Options considered:** A – keep it stopped (Azure restarts it by itself after 7 days, still on B2s) / B – start it on B2s (costs money) / C – start it, then resize to B1ms.
 - **Decision:** C. If the resize had failed, the rule was not to retry, but to keep running on B2s. On the second attempt the resize succeeded: Ready on Standard_B1ms, 32 GB storage, and the site's `/healthz` returns 200.
@@ -529,3 +529,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Windows-only scripts. The Web Deploy password is briefly visible in the PC's process list while the upload runs. Publishing also drops the Linux/Mac image libraries (about 140 MB down to 41 MB).
 - **Revisit if:** Deploys move to CI (GitHub Actions), or the API leaves IIS.
 - **Learn more:** Glossary "Web Deploy (msdeploy)"; `docs/SWITCHOVER.md` ("The two deploy scripts").
+
+## 044 – Database on SmarterASP.NET (PostgreSQL), starting empty
+- **Date:** 2026-12-18
+- **Status:** Asked user
+- **Context:** The API moves to SmarterASP.NET (decision 041). The database was on Azure PostgreSQL, so every query would cross the internet, and SmarterASP.NET would have to allow outgoing connections to port 5432. SmarterASP.NET offers PostgreSQL itself.
+- **Options considered:** A – database on SmarterASP.NET, next to the API / B – keep Azure PostgreSQL. For the data: copy the live data with pg_dump/pg_restore, or start empty.
+- **Decision:** A, starting empty (owner's choice). On first start the app creates the tables, categories, placeholder districts and the admin account (from `Admin:Email`/`Admin:Password`, the password removed afterwards). Places come in through `/admin/import`, on the `workers.dev` address before the switch. No code change: the schema uses no PostgreSQL extensions.
+- **Why:** API and database in the same data center make every page faster, remove the firewall and port 5432 risk, and keep everything in one place. The old site and its Azure database stay untouched until the switch, so rollback stays simple.
+- **Trade-offs:** No Azure point-in-time restore. Backups are now ours: `deploy/backup-database.ps1` (pg_dump to the owner's PC) plus the host's own backups if the plan has them. Content from the old site is not carried over.
+- **Revisit if:** The shared database gets too slow or too small for the plan, or backups are missed.
+- **Learn more:** `docs/SWITCHOVER.md` ("Backups", step 4b); glossary "pg_dump". Supersedes 025.

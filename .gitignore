@@ -494,3 +494,6 @@ appsettings.Local.json
 
 # Deploy settings for deploy-api.ps1 / deploy-frontend.ps1 (server names, user names). Passwords are never stored.
 deploy/deploy.settings.json
+
+# Database backups made by deploy/backup-database.ps1 (real data: never commit)
+backups/

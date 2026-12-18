@@ -15,7 +15,7 @@ Visitor ──> yourcity.com (Cloudflare Worker: React Router renders the HTML)
             api.yourcity.com (nginx → ASP.NET Core API on the small server)
                  │
                  ▼
-            PostgreSQL (Azure)
+            PostgreSQL (SmarterASP.NET, decision 044)
 ```
 
 - The browser talks **only to the Worker**. Forms and admin actions go to React Router "actions",
@@ -79,7 +79,7 @@ server yet: that happens in Phase 5.
 ## Phase 5 – Switch over (M)
 
 **Status 2026-12-15: code ready, waiting for the owner's deploy steps.** Hosting: Cloudflare Worker for the pages,
-**SmarterASP.NET** (IIS) for the API, Azure PostgreSQL (decision 041, asked user). Done in code: security headers + CSP nonce in
+**SmarterASP.NET** (IIS) for the API and its PostgreSQL database, starting empty (decisions 041, 044, asked user). Done in code: security headers + CSP nonce in
 the Worker (040), the site-info cache that halves API calls per page (039), the API-only host mode and the forwarded-header switch
 for IIS (041), `web.config`, the switch by Worker route (042), and a smoke-test script (`frontend/scripts/smoke.mjs`). All tests
 pass (257 .NET, 33 frontend), and the full site was checked locally through the built Worker. **The step-by-step runbook is

@@ -14,5 +14,13 @@
     "SiteName": "YOURUSER-001-site1",
     "UserName": "YOURUSER-001",
     "SelfContained": false
+  },
+
+  "//Database": "For backup-database.ps1. Control panel -> Databases -> PostgreSQL: the server name, database name and user. The password is asked when the script runs.",
+  "Database": {
+    "Host": "PGSQL_HOST_FROM_PANEL",
+    "Port": 5432,
+    "Name": "YOURDB",
+    "User": "YOURDBUSER"
   }
 }
