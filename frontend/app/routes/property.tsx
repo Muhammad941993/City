@@ -6,20 +6,20 @@ import { Icon } from "~/components/Icon";
 import { ReportForm } from "~/components/ReportForm";
 import { PropertyCard } from "~/components/PropertyCard";
 import { ShareButton } from "~/components/ShareButton";
-import { apiGet } from "~/lib/api.server";
-import { submitJson } from "~/lib/forms.server";
+import { apiGet, photoUrl } from "~/lib/api";
+import { submitJson } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
 import type { PropertyDetail } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "properties" };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function clientLoader({ request, params }: Route.LoaderArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   return apiGet<PropertyDetail>(request, `/api/v1/properties/${params.id}`);
 }
 
 /** The "report a problem" form of this page; the API checks it and saves the report. */
-export async function action({ request, params }: Route.ActionArgs) {
+export async function clientAction({ request, params }: Route.ActionArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   const form = await request.formData();
   return submitJson(
@@ -42,7 +42,7 @@ export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
       `${p.title}، ${p.area}، ${root.site.cityName}. السعر ${p.priceText}. المعلن: ${p.advertiserText}.` +
       (d.description ? ` ${d.description.slice(0, 140)}` : ""),
     canonicalPath: `/properties/${p.id}`,
-    ogImage: d.images[0]?.url,
+    ogImage: d.images[0] ? photoUrl(d.images[0].url) : undefined,
   });
 }
 
@@ -88,7 +88,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
                   {images.map((img, i) => (
                     <img
                       key={img.url}
-                      src={img.url}
+                      src={photoUrl(img.url)}
                       alt={`صورة ${i + 1} من ${images.length}`}
                       loading={i === 0 ? "eager" : "lazy"}
                       decoding="async"

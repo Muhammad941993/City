@@ -1,12 +1,11 @@
 // /suggestions — "what should we build next": a public poll plus a form to add an idea (port of Suggestions/Index.cshtml).
-// Votes and new ideas are sent to the API from the actions below; the vote cookie the API returns is set here.
+// Votes and new ideas are sent to the API from the actions below; the API sets the vote cookie itself.
 import { Form, data, redirect, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/suggestions";
 import type { RouteHandle } from "~/root";
 import { Icon } from "~/components/Icon";
 import { Turnstile } from "~/components/Turnstile";
-import { apiGet, apiPost } from "~/lib/api.server";
-import { voteSetCookie } from "~/lib/api-headers";
+import { apiGet, apiPost } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { SuggestionsPage } from "~/lib/types";
 
@@ -14,21 +13,20 @@ export const handle: RouteHandle = { nav: "suggestions" };
 
 const MAX_LENGTH = 300; // Suggestion.MaxLength; the API checks it for real, this only limits the box
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   return apiGet<SuggestionsPage>(request, "/api/v1/suggestions");
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = form.get("intent");
 
   if (intent === "vote") {
     const id = String(form.get("id") ?? "");
     if (!/^\d{1,9}$/.test(id)) throw data("Not Found", { status: 404 });
-    const res = await apiPost<{ voted: boolean; cookie: string }>(request, `/api/v1/suggestions/${id}/vote`);
-    const headers = new Headers();
-    if (res.data) headers.append("Set-Cookie", voteSetCookie(res.data.cookie, new URL(request.url).protocol === "https:"));
-    return redirect(`/suggestions#opt-${id}`, { headers });
+    // The API itself stores the vote cookie (it is sent cross-site).
+    await apiPost(request, `/api/v1/suggestions/${id}/vote`);
+    return redirect(`/suggestions#opt-${id}`);
   }
 
   if (intent === "add") {

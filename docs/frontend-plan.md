@@ -1,7 +1,12 @@
 # Frontend separation plan
 
 Written 2026-12-09. Decision 026: React 19 + TypeScript, rendered on Cloudflare Workers with
+
 React Router 8 (framework mode); the .NET app becomes a JSON API. Versions on npm today:
+
+> **Update 2026-12-18:** the Worker described below was replaced by a browser-only site on Cloudflare Pages (decisions 047-049):
+> static files, the browser calls the API (CORS + Origin check, cross-site admin cookie). Parts about the Worker, the shared
+> key and `X-Visitor-IP` are history.
 react 19.3, react-router 8.5, vite 8.4, typescript 7.0, wrangler 4.172.
 
 Sizes: **S** about 1-2 hours, **M** about half a day, **L** about a day.

@@ -34,7 +34,7 @@ function Get-Required($values, [string]$name) {
     return $v
 }
 
-# The API's own settings: names with "__" (ConnectionStrings__Default, Frontend__Secret...). DEPLOY_* and CLOUDFLARE_*
+# The API's own settings: names with "__" (ConnectionStrings__Default, Cors__AllowedOrigins__0...). DEPLOY_* and CLOUDFLARE_*
 # are for the scripts only and never reach the server.
 function Get-ApiSettings($values) {
     $api = [ordered]@{}

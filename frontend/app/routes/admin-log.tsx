@@ -2,11 +2,11 @@
 import { Form, Link } from "react-router";
 import type { Route } from "./+types/admin-log";
 import { AdminNav } from "~/components/AdminNav";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { AdminLogPage } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   const action = q.get("action");

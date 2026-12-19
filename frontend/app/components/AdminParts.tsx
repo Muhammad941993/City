@@ -1,4 +1,5 @@
 import { Form } from "react-router";
+import { photoUrl } from "~/lib/api";
 
 /** A one-button admin form (posts `intent` and optional extra fields to the page's action), with an optional confirmation. */
 export function ActionButton({
@@ -36,7 +37,7 @@ export function SavedImages({ images }: { images: { id: number; thumbUrl: string
           <Form method="post" className="stack" style={{ gap: 4 }} key={img.id} preventScrollReset>
             <input type="hidden" name="intent" value="deleteImage" />
             <input type="hidden" name="imageId" value={img.id} />
-            <img src={img.thumbUrl} alt="" />
+            <img src={photoUrl(img.thumbUrl)} alt="" />
             <button className="btn btn-danger btn-sm" aria-label="حذف الصورة">
               حذف
             </button>

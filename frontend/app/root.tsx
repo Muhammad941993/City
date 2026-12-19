@@ -13,7 +13,7 @@ import {
 
 import type { Route } from "./+types/root";
 import { BottomNav, SiteFooter, SiteHeader } from "./components/SiteChrome";
-import { apiGet } from "./lib/api.server";
+import { apiGet } from "./lib/api";
 import { createSiteCache, needsFreshSiteInfo } from "./lib/site-cache";
 import type { SiteInfo } from "./lib/types";
 import siteCss from "./styles/site.css?url";
@@ -21,15 +21,20 @@ import siteCss from "./styles/site.css?url";
 /** Each route may export `handle = { nav: "home" }` to mark its menu item as the current page. */
 export type RouteHandle = { nav?: string; bodyClass?: string };
 
-/** One copy per Worker instance, reused for a minute (decision 039). */
+/** One copy per browser tab, reused for a minute (decision 039): the root loader reruns after every form and search change. */
 const siteCache = createSiteCache<SiteInfo>();
 
 /** Site name, contact and feature switches for every page; `baseUrl` is the public address used in SEO tags. */
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const fresh = needsFreshSiteInfo(new URL(request.url).pathname);
   const site = await siteCache.get(() => apiGet<SiteInfo>(request, "/api/v1/site"), fresh);
   const baseUrl = site.baseUrl ?? new URL(request.url).origin;
   return { site, baseUrl };
+}
+
+/** Title of the static shell (before the first page loads). Every page sets its own, which replaces this one. */
+export function meta() {
+  return [{ title: "دليل المدينة" }];
 }
 
 export const links: Route.LinksFunction = () => [
@@ -46,7 +51,7 @@ export const links: Route.LinksFunction = () => [
 export function Layout({ children }: { children: React.ReactNode }) {
   // The root loader's data is missing when it failed (for example the API is down); the error page then
   // shows a plain header without the menu.
-  const data = useRouteLoaderData<typeof loader>("root");
+  const data = useRouteLoaderData<typeof clientLoader>("root");
   const handles = useMatches().map((m) => m.handle as RouteHandle | undefined);
   const bodyClass = handles.map((h) => h?.bodyClass).filter(Boolean).at(-1);
   const nav = handles
@@ -74,6 +79,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
+  );
+}
+
+/** Shown while the first site info loads (static files carry no data): the page frame without the menu. */
+export function HydrateFallback() {
+  return (
+    <div className="page" aria-busy="true">
+      <p className="muted" style={{ textAlign: "center", padding: "48px 0" }} role="status">
+        جاري التحميل…
+      </p>
+    </div>
   );
 }
 

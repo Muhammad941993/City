@@ -7,7 +7,7 @@ import type { RouteHandle } from "~/root";
 import { Icon } from "~/components/Icon";
 import { Pager } from "~/components/Pager";
 import { PropertyCard } from "~/components/PropertyCard";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import {
   ADVERTISERS,
@@ -23,7 +23,7 @@ export const handle: RouteHandle = { nav: "properties" };
 
 type Paged = { items: Property[]; total: number; page: number; pages: number };
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const qs = cleanPropertyQuery(new URL(request.url).searchParams).toString();
   const [list, areas] = await Promise.all([
     apiGet<Paged>(request, `/api/v1/properties${qs ? `?${qs}` : ""}`),

@@ -4,12 +4,12 @@ import { Form, Link, data, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/admin";
 import { AdminNav } from "~/components/AdminNav";
 import { Icon } from "~/components/Icon";
-import { adminCall } from "~/lib/api.server";
+import { adminCall, photoUrl } from "~/lib/api";
 import { DONE_MESSAGES } from "~/lib/admin";
 import { pageMeta } from "~/lib/meta";
 import type { AdminQueue } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const res = await adminCall<AdminQueue>(request, "GET", "/api/v1/admin/queue");
   return res.data!;
 }
@@ -26,7 +26,7 @@ const ACTIONS: Record<string, { path: (id: string) => string; done: string; reas
   hidePlace: { path: (id) => `/api/v1/admin/reports/${id}/hide-place`, done: "placeHidden" },
 };
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const id = String(form.get("id") ?? "");
@@ -117,7 +117,7 @@ export default function Admin({ loaderData: q }: Route.ComponentProps) {
             <div className="queue-item" key={p.id}>
               <div className="row wrap-row" style={{ alignItems: "flex-start" }}>
                 {p.thumbUrl && (
-                  <img src={p.thumbUrl} alt="" width={120} height={90} style={{ borderRadius: 10, objectFit: "cover", width: 120, height: 90 }} />
+                  <img src={photoUrl(p.thumbUrl)} alt="" width={120} height={90} style={{ borderRadius: 10, objectFit: "cover", width: 120, height: 90 }} />
                 )}
                 <div style={{ flex: "1 1 220px" }}>
                   <div style={{ fontWeight: 700 }}>

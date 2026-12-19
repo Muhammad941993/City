@@ -4,14 +4,14 @@ import type { RouteHandle } from "~/root";
 import { Emergency } from "~/components/Emergency";
 import { Icon } from "~/components/Icon";
 import { PropertyCard } from "~/components/PropertyCard";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import { webSiteJsonLd } from "~/lib/seo";
 import type { HomePage } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "home" };
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   return apiGet<HomePage>(request, "/api/v1/home");
 }
 

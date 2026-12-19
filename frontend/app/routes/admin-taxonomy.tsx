@@ -3,11 +3,11 @@ import { Form, data, useActionData } from "react-router";
 import type { Route } from "./+types/admin-taxonomy";
 import { AdminNav } from "~/components/AdminNav";
 import { Icon } from "~/components/Icon";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { ActionMessage, AdminCategoryRow, AdminTaxonomy } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const res = await adminCall<AdminTaxonomy>(request, "GET", "/api/v1/admin/taxonomy");
   return res.data!;
 }
@@ -23,7 +23,7 @@ const id = (form: FormData) => {
   return v;
 };
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = text(form, "intent", 30);
   const base = "/api/v1/admin";
@@ -81,7 +81,7 @@ function Small({ intent, id: rowId, label, className = "btn btn-danger btn-sm", 
 }
 
 export default function AdminTaxonomyPage({ loaderData: d }: Route.ComponentProps) {
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof clientAction>();
   const tops = d.categories.filter((c) => c.parentId == null);
   const subsOf = (parent: AdminCategoryRow) => d.categories.filter((c) => c.parentId === parent.id);
 

@@ -20,6 +20,7 @@ public class AdminSiteApiTests
         {
             b.UseEnvironment("Development");
             b.UseSetting("Database:InMemory", "true");
+            b.UseSetting("Cors:AllowedOrigins:0", "https://cityguide-web.pages.dev");
             b.UseSetting("Database:InMemoryName", Guid.NewGuid().ToString());
             b.UseSetting("RateLimits:LoginPer10Minutes", "200");
         });
@@ -28,6 +29,7 @@ public class AdminSiteApiTests
     {
         var c = f.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Chrome/120");
+        c.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://cityguide-web.pages.dev"); // a browser always names its site on a POST
         var r = await c.PostAsJsonAsync("/api/v1/admin/login", new { email = Email, password = Password });
         Assert.Equal("ok", JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("status").GetString());
         return c;
@@ -58,6 +60,7 @@ public class AdminSiteApiTests
         await using var f = Create();
         var c = f.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Chrome/120");
+        c.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://cityguide-web.pages.dev"); // a browser always names its site on a POST
         foreach (var path in new[] { "/api/v1/admin/suggestions", "/api/v1/admin/log", "/api/v1/admin/settings" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsync("/api/v1/admin/suggestions/purge-old", null)).StatusCode);

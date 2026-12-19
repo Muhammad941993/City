@@ -3,7 +3,7 @@ import { Form, Link } from "react-router";
 import type { Route } from "./+types/admin-properties";
 import { AdminNav } from "~/components/AdminNav";
 import { Icon } from "~/components/Icon";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { AdminPropertyRow } from "~/lib/types";
 
@@ -15,7 +15,7 @@ const STATUSES: [string, string][] = [
   ["Expired", "منتهي"],
 ];
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   const text = q.get("q")?.trim().slice(0, 100);

@@ -4,13 +4,13 @@ import type { Route } from "./+types/directory";
 import type { RouteHandle } from "~/root";
 import { Chips } from "~/components/Chips";
 import { Icon } from "~/components/Icon";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { CategoryItem } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "directory" };
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   return apiGet<CategoryItem[]>(request, "/api/v1/directory");
 }
 

@@ -25,7 +25,6 @@ export default [
   route("admin/taxonomy", "routes/admin-taxonomy.tsx"),
   route("admin/security", "routes/admin-security.tsx"),
   route("admin/import", "routes/admin-import.tsx"),
-  route("admin/import/template", "routes/admin-import-template.tsx"),
   route("admin/login", "routes/admin-login.tsx"),
   route("admin/login/code", "routes/admin-login-code.tsx"),
   route("admin/logout", "routes/admin-logout.tsx"),

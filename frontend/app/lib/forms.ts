@@ -1,7 +1,7 @@
-// Server-only: sends a submitted form to the API and turns the answer into a redirect (success) or the
+// Sends a submitted form to the API and turns the answer into a redirect (success) or the
 // errors to show next to the fields (refused). Shared by the add-place, add-property and report forms.
 import { data, redirect } from "react-router";
-import { apiPost } from "./api.server";
+import { apiPost } from "./api";
 
 /** What a refused form sends back to its page: a general message and/or one message per field name. */
 export type FormErrors = { error?: string | null; fields?: Record<string, string> };

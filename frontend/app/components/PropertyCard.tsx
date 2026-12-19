@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { photoUrl } from "~/lib/api";
 import type { PropertyCard as Property } from "~/lib/types";
 import { Icon } from "./Icon";
 
@@ -9,7 +10,7 @@ export function PropertyCard({ property: p }: { property: Property }) {
     <article className="card prop-card">
       <Link className="media" to={url} tabIndex={-1} aria-hidden="true">
         {p.thumbUrl ? (
-          <img src={p.thumbUrl} alt="" loading="lazy" decoding="async" width={480} height={360} />
+          <img src={photoUrl(p.thumbUrl)} alt="" loading="lazy" decoding="async" width={480} height={360} />
         ) : (
           <span className="placeholder-img">
             <Icon name="building" size={56} stroke={1.3} />

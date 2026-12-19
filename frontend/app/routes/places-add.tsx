@@ -7,14 +7,14 @@ import { FormError, ImagePicker } from "~/components/FormParts";
 import { PlaceFields } from "~/components/PlaceFields";
 import { Icon } from "~/components/Icon";
 import { Turnstile } from "~/components/Turnstile";
-import { apiGet } from "~/lib/api.server";
-import { submitMultipart } from "~/lib/forms.server";
+import { apiGet } from "~/lib/api";
+import { submitMultipart } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
 import type { PlaceFormData, PlaceFormOptions } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "add" };
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const editOf = new URL(request.url).searchParams.get("editOf");
   const valid = editOf && /^\d{1,9}$/.test(editOf) ? editOf : null;
   const [options, current] = await Promise.all([
@@ -24,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { options, current, editOf: valid };
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   return submitMultipart(request, "/api/v1/places", form, "/submitted?kind=place");
 }

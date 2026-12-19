@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { photoUrl } from "~/lib/api";
 import type { PlaceCard as Place } from "~/lib/types";
 import { Icon } from "./Icon";
 
@@ -8,7 +9,7 @@ export function PlaceCard({ place: p }: { place: Place }) {
     <article className="card place-card">
       <Link className="place-head" to={`/places/${p.id}`}>
         <span className="avatar" style={{ background: p.tone.bg, color: p.tone.fg }}>
-          {p.thumbUrl ? <img src={p.thumbUrl} alt="" loading="lazy" width={48} height={48} /> : p.name.slice(0, 1)}
+          {p.thumbUrl ? <img src={photoUrl(p.thumbUrl)} alt="" loading="lazy" width={48} height={48} /> : p.name.slice(0, 1)}
         </span>
         <span className="place-info">
           <span className="place-name">

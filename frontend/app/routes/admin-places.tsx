@@ -3,10 +3,10 @@ import { Form, Link } from "react-router";
 import type { Route } from "./+types/admin-places";
 import { AdminNav } from "~/components/AdminNav";
 import { Icon } from "~/components/Icon";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { AdminPlaceRow, PlaceFormOptions } from "~/lib/types";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 
 const STATUSES: [string, string][] = [
   ["Pending", "قيد المراجعة"],
@@ -14,7 +14,7 @@ const STATUSES: [string, string][] = [
   ["Rejected", "مرفوض"],
 ];
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   const text = q.get("q")?.trim().slice(0, 100);

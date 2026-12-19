@@ -7,11 +7,7 @@
 /.react-router/
 /build/
 
-# Cloudflare
-.mf
 .wrangler
-.dev.vars*
-worker-configuration.d.ts
+.env.local
 
-!.dev.vars.example
-!.env.example
+.dev.vars*

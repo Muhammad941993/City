@@ -5,21 +5,21 @@ import type { RouteHandle } from "~/root";
 import { Icon } from "~/components/Icon";
 import { ReportForm } from "~/components/ReportForm";
 import { ShareButton } from "~/components/ShareButton";
-import { apiGet } from "~/lib/api.server";
-import { submitJson } from "~/lib/forms.server";
+import { apiGet, photoUrl } from "~/lib/api";
+import { submitJson } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
-import type { FormErrors } from "~/lib/forms.server";
+import type { FormErrors } from "~/lib/forms";
 import type { PlaceDetail } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "directory", bodyClass: "has-contact-bar" };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function clientLoader({ request, params }: Route.LoaderArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   return apiGet<PlaceDetail>(request, `/api/v1/places/${params.id}`);
 }
 
 /** The report / «remove my number» form of this page; the API checks it and saves the report. */
-export async function action({ request, params }: Route.ActionArgs) {
+export async function clientAction({ request, params }: Route.ActionArgs) {
   if (!/^\d+$/.test(params.id)) throw new Response("Not Found", { status: 404 });
   const form = await request.formData();
   const removal = form.get("intent") === "remove";
@@ -42,7 +42,7 @@ export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
     description: `${p.name}، ${p.category} في ${p.area}. رقم التليفون ${p.phone}.` + (d.description ? ` ${d.description}` : ""),
     // The address without ?reported=… is the page's real address.
     canonicalPath: `/places/${p.id}`,
-    ogImage: d.images[0]?.url,
+    ogImage: d.images[0] ? photoUrl(d.images[0].url) : undefined,
     jsonLd: d.jsonLd,
   });
 }
@@ -128,7 +128,7 @@ function PlaceView({
           <>
             <div className="gallery" tabIndex={0} aria-label="صور المكان">
               {d.images.map((img) => (
-                <img key={img.url} src={img.url} alt={`صورة ${p.name}`} loading="lazy" decoding="async" />
+                <img key={img.url} src={photoUrl(img.url)} alt={`صورة ${p.name}`} loading="lazy" decoding="async" />
               ))}
             </div>
             {d.images.length > 1 && <div className="gallery-count">{d.images.length} صور — اسحب للتنقل</div>}

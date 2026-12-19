@@ -3,25 +3,23 @@
 import { Form, data, useActionData } from "react-router";
 import type { Route } from "./+types/admin-security";
 import { AdminNav } from "~/components/AdminNav";
-import { adminCall, withCookies } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { ActionMessage, AdminSecurity, EnableTwoFactorResult } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const res = await adminCall<AdminSecurity>(request, "GET", "/api/v1/admin/security");
   return res.data!;
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const code = String(form.get("code") ?? "").slice(0, 20);
   if (intent === "enable") {
     const res = await adminCall<EnableTwoFactorResult & ActionMessage>(request, "POST", "/api/v1/admin/security/enable", { code });
-    // Turning it on refreshes the sign-in cookie, so the browser must receive the new one.
-    const headers = withCookies(res.setCookies);
-    if (res.status >= 400) return data({ error: res.data?.message ?? "حصلت مشكلة.", message: null, codes: null }, { status: 400, headers });
-    return data({ error: null, message: null, codes: res.data?.recoveryCodes ?? [] }, { headers });
+    if (res.status >= 400) return data({ error: res.data?.message ?? "حصلت مشكلة.", message: null, codes: null }, { status: 400 });
+    return data({ error: null, message: null, codes: res.data?.recoveryCodes ?? [] });
   }
   if (intent === "disable") {
     const res = await adminCall<ActionMessage>(request, "POST", "/api/v1/admin/security/disable", { password: String(form.get("password") ?? "").slice(0, 200), code });
@@ -38,7 +36,7 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 export default function AdminSecurityPage({ loaderData: d }: Route.ComponentProps) {
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof clientAction>();
   return (
     <div className="page">
       <AdminNav current="security" />

@@ -7,13 +7,13 @@ import { Chips } from "~/components/Chips";
 import { Icon } from "~/components/Icon";
 import { Pager } from "~/components/Pager";
 import { PlaceCard } from "~/components/PlaceCard";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { CategoryPageResult } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "directory" };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function clientLoader({ request, params }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   for (const key of ["sub", "area", "p"]) {

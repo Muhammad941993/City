@@ -1,5 +1,0 @@
-# Copy to .dev.vars for local development (that file is never committed).
-# The .NET app from `dotnet run` (Development) listens here:
-API_URL=http://localhost:5172
-# Same value as Frontend__Secret of the .NET app. Leave empty when the local .NET app has no secret set.
-FRONTEND_KEY=

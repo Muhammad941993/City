@@ -3,14 +3,14 @@
 import { Form, Link, data, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/admin-suggestions";
 import { AdminNav } from "~/components/AdminNav";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { ActionMessage, AdminSuggestionList } from "~/lib/types";
 
 const TABS = ["new", "public", "all"];
 const SORTS = ["new", "votes"];
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   const tab = q.get("tab");
@@ -24,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return res.data!;
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const [rowIntent, rowId] = String(form.get("row") ?? "").split(":");
@@ -50,7 +50,7 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 export default function AdminSuggestions({ loaderData: d }: Route.ComponentProps) {
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof clientAction>();
   const busy = useNavigation().state !== "idle";
   const url = (o: { tab?: string; sort?: string; p?: number }) => `?tab=${o.tab ?? d.tab}&sort=${o.sort ?? d.sort}${o.p ? `&p=${o.p}` : ""}`;
 

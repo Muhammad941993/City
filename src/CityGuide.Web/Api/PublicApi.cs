@@ -183,8 +183,9 @@ public static class PublicApi
 
     /// <summary>Toggles this visitor's vote (the vote cookie is forwarded by the frontend and returned updated).</summary>
     private static async Task<Results<Ok<VoteResult>, NotFound>> VoteSuggestion(
-        int id, HttpRequest request, SuggestionService suggestions, FeatureService features)
+        int id, HttpContext ctx, SuggestionService suggestions, FeatureService features)
     {
+        var request = ctx.Request;
         if (!features.IsEnabled(Features.Suggestions))
             return TypedResults.NotFound();
         var voted = VoteCookie.Parse(request.Cookies[VoteCookie.Name]);
@@ -192,6 +193,11 @@ public static class PublicApi
         if (!await suggestions.VoteAsync(id, adding))
             return TypedResults.NotFound();
         if (adding) voted.Add(id); else voted.Remove(id);
-        return TypedResults.Ok(new VoteResult(adding, VoteCookie.Serialize(voted)));
+        var serialized = VoteCookie.Serialize(voted);
+        // The browser calls the API directly, so the API stores the vote cookie itself (still returned in the body too).
+        ctx.Response.Cookies.Append(VoteCookie.Name, serialized, CrossSiteCookies.Options(
+            ctx.RequestServices.GetRequiredService<IConfiguration>(), ctx.RequestServices.GetRequiredService<IHostEnvironment>(),
+            DateTimeOffset.UtcNow.AddYears(1)));
+        return TypedResults.Ok(new VoteResult(adding, serialized));
     }
 }

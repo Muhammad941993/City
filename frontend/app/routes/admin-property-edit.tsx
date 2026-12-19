@@ -7,14 +7,14 @@ import { ActionButton, RejectBox, SavedImages } from "~/components/AdminParts";
 import { AdminNav } from "~/components/AdminNav";
 import { FormError, ImagePicker } from "~/components/FormParts";
 import { PropertyContactFields, PropertyDetailsFields } from "~/components/PropertyFields";
-import { adminCall, apiGet } from "~/lib/api.server";
-import { copyForm, type FormErrors } from "~/lib/forms.server";
+import { adminCall, apiGet } from "~/lib/api";
+import { copyForm, type FormErrors } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
 import type { AdminPropertyDetail, PropertyFormOptions, SavedId } from "~/lib/types";
 
 const idOf = (v: string | undefined) => (v && /^\d{1,9}$/.test(v) ? v : null);
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function clientLoader({ request, params }: Route.LoaderArgs) {
   const id = idOf(params.id);
   if (params.id && !id) throw data("Not Found", { status: 404 });
   const [options, detail] = await Promise.all([
@@ -24,7 +24,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return { options, detail: detail?.data ?? null };
 }
 
-export async function action({ request, params }: Route.ActionArgs) {
+export async function clientAction({ request, params }: Route.ActionArgs) {
   const id = idOf(params.id);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "save");

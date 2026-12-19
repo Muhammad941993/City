@@ -1,5 +1,28 @@
 # Switch-over runbook: Cloudflare Worker (pages) + SmarterASP.NET (API and database)
 
+> ## UPDATE 2026-12-18: the pages are now static files on Cloudflare Pages (decisions 047–049)
+>
+> The Worker, the `FRONTEND_KEY` secret and `-SetKey` are **gone**. Where the steps below say "Worker", read "Pages site",
+> and ignore everything about `Frontend__Secret`, `FRONTEND_KEY`, `X-Frontend-Key`, `X-Visitor-IP`, `DEPLOY_WORKERS_DEV_URL`
+> and Worker routes. The current way:
+>
+> 1. **API first.** In `.env.smarter` set `Cors__AllowedOrigins__0=https://cityguide-web.pages.dev` (add `__1` for your own domain
+>    later) and `Site__BaseUrl` to the same address; remove `Frontend__Secret`. Then `.\deploy\deploy-api.ps1 -SkipTests`.
+>    (The old Worker `cityguide-frontend` stops working with this API: it no longer sends a key the API understands. Deploy the
+>    pages right after.)
+> 2. **Create the Pages project once** (classic Pages, like Edu): `cd frontend; npx wrangler pages project create cityguide-web --production-branch main`.
+>    `DEPLOY_PAGES_PROJECT=cityguide-web` is already in `.env.smarter`. Cloudflare sign-in: `CLOUDFLARE_API_TOKEN` with
+>    *Account → Cloudflare Pages → Edit*, plus `CLOUDFLARE_ACCOUNT_ID` (or `npx wrangler login`).
+> 3. **Pages:** `.\deploy\deploy-frontend.ps1`: type check, tests, build (the API address is baked in), upload, smoke test
+>    (pages files, then the API as a browser sees it: CORS, refused foreign POST, rate limit with `--rate`).
+> 4. Turnstile → Hostnames: add `cityguide-web.pages.dev`.
+> 5. When it works, **delete the old Worker** `cityguide-frontend` in the Cloudflare dashboard (Workers & Pages).
+>
+> Known limits: admin login does **not** work in Safari/iPhone until the site has its own domain (cross-site cookies are blocked
+> there; Chrome and Edge work). Check once after the first deploy that two different networks get separate rate-limit buckets
+> (IIS OutOfProcess should pass each visitor's real address; if everyone shares one bucket, tell me).
+> The custom-domain switch (step 6 below) is now: add the domain to the Pages project in the dashboard (Custom domains).
+
 Phase 5 of `docs/frontend-plan.md`. After this, visitors open `example.com`, which is answered by the **Cloudflare Worker**
 (the React pages). The Worker gets its data from the **.NET API at `api.example.com` on SmarterASP.NET**, and the API uses
 a **PostgreSQL database on SmarterASP.NET** too, which starts empty. Decisions 039 to 045 explain the choices.

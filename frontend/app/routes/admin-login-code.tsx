@@ -2,12 +2,12 @@
 import { Form, Link, data, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/admin-login-code";
 import { FormError } from "~/components/FormParts";
-import { adminCall, withCookies } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { safeReturn } from "~/lib/admin";
 import { pageMeta } from "~/lib/meta";
 import type { LoginResult } from "~/lib/types";
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const returnUrl = safeReturn(String(form.get("returnUrl") ?? ""));
   const recovery = form.get("recovery") === "true";
@@ -18,11 +18,10 @@ export async function action({ request }: Route.ActionArgs) {
     { code: String(form.get("code") ?? ""), remember: form.get("remember") === "true", recovery },
     { allowAnonymous: true },
   );
-  const headers = withCookies(res.setCookies);
-  if (res.data?.status === "ok") return redirect(returnUrl, { headers });
+  if (res.data?.status === "ok") return redirect(returnUrl);
   // The short-lived cookie of the password step is gone (too slow, or skipped): start again.
-  if (res.data?.status === "restart") return redirect("/admin/login", { headers });
-  return data({ error: res.data?.error ?? "حصلت مشكلة، جرّب تاني." }, { status: 400, headers });
+  if (res.data?.status === "restart") return redirect("/admin/login");
+  return data({ error: res.data?.error ?? "حصلت مشكلة، جرّب تاني." }, { status: 400 });
 }
 
 export function meta({ matches, location }: Route.MetaArgs) {

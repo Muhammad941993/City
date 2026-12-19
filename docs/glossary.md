@@ -32,6 +32,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A response header telling the browser exactly which scripts, styles, fonts and frames a page may load; everything else is blocked. It limits the damage if an attacker ever manages to inject code into a page.
 **In this project:** Set in `Services/SecurityMiddleware.cs`. Because it forbids inline `onclick=`/`<script>`, page behaviour lives in `wwwroot/js/site.js` and uses `data-*` attributes (decision 010).
 
+### CORS (Cross-Origin Resource Sharing)
+**What it is:** A browser rule: a page may only read answers from another website if that website says "this site is allowed" in a header. Without it the browser hides the answer.
+**In this project:** The pages (`*.pages.dev`) call the API on another address, so the API lists the allowed site in `Cors:AllowedOrigins` (`Program.cs`, decision 048).
+
 ### CSV (comma-separated values)
 **What it is:** A plain-text spreadsheet: one row per line, cells separated by a delimiter. Cells with commas or line breaks are wrapped in quotes.
 **In this project:** The format of the bulk place import (`Services/PlaceImport.cs`, decision 016).
@@ -140,6 +144,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A standard JSON file that lists an API's addresses, parameters and response shapes. Tools can read it to generate client code, such as TypeScript types.
 **In this project:** `/openapi/v1.json`, Development only (decision 028).
 
+### Origin check
+**What it is:** Browsers add an `Origin` header (the site the request came from) to every form post. The server can refuse posts from sites it does not know.
+**In this project:** `Api/OriginGuard.cs` refuses state-changing API calls from any site not in `Cors:AllowedOrigins` (decision 048).
+
 ### p50 / p95 / p99 (response-time percentiles)
 **What it is:** p95 = 95% of requests were faster than this time. p50 is the typical visitor, p99 the unlucky 1 in 100. Averages hide slow requests; percentiles show them.
 **In this project:** Reported by the 2026-12-09 load test (see "Load test").
@@ -172,6 +180,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A route with no page, only a loader or action that returns a raw response (a file, JSON, an image).
 **In this project:** `routes/admin-import-template.tsx` serves the CSV template as a download (decision 038).
 
+### SameSite (cookie setting)
+**What it is:** Says whether a browser sends a cookie when the request comes from another website. `Strict`/`Lax`: mostly no. `None` (with `Secure`): yes, always.
+**In this project:** The admin and vote cookies are `None` in production because pages and API are on different sites (decision 049); `Cookies:CrossSite` turns that off for local work.
+
 ### Shared secret
 **What it is:** A long random password known only to two of your own programs, sent with each request to prove "this call is from my other program". Compared in constant time so attackers can't guess it letter by letter from response times.
 **In this project:** `Frontend:Secret`, sent by the Cloudflare Worker in `X-Frontend-Key` (`Api/FrontendGate.cs`, decision 027).
@@ -183,6 +195,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### SPA (single-page app)
 **What it is:** A site where the server sends an almost empty HTML page plus JavaScript, and the browser builds the page from API data. Fast after the first load, but search engines first see an empty page.
 **In this project:** Being considered for a separate frontend; not suitable for the public SEO pages without SSR.
+
+### SPA mode (single-page app)
+**What it is:** The site is a set of plain files; the browser downloads the code and then loads each page's data itself, instead of a server building each page.
+**In this project:** React Router with `ssr: false` (`frontend/react-router.config.ts`), routes use `clientLoader`/`clientAction` (decision 047).
 
 ### SSR (server-side rendering)
 **What it is:** The full HTML page is built before it reaches the browser, so visitors and Google see content immediately. Razor Pages does this on our server; frameworks like React Router or Astro can do it on Cloudflare instead.
@@ -234,4 +250,4 @@ Terms used in this project, explained simply. Alphabetical.
 
 ### X-Forwarded-For
 **What it is:** A request header in which a proxy (nginx, Cloudflare) writes the visitor's real IP address. Anyone can send it too, so an app must only believe it when a trusted proxy in front sets it.
-**In this project:** Believed behind nginx; ignored on SmarterASP.NET (`ReverseProxy:TrustForwardedHeaders=false`, decision 041). The Worker uses its own `X-Visitor-IP` plus the shared key instead.
+**In this project:** Believed behind nginx; ignored on SmarterASP.NET (`ReverseProxy:TrustForwardedHeaders=false`, decision 041). The browser calls the API directly now, so the connection address is used (decisions 048).

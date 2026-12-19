@@ -1,7 +1,7 @@
 // Short memory cache for the site info (name, contact, feature switches) that every page loads (decision 039).
-// Without it each page view costs two API calls (site + the page itself), so visitors who share one mobile IP
+// Without it each navigation costs two API calls (site + the page itself), so visitors who share one mobile IP
 // would reach the API's per-IP limit twice as fast. The info is the same for every visitor, so one copy per
-// Worker instance is enough. Kept free of Cloudflare imports so it can be unit-tested with Vitest.
+// browser tab is enough. Free of browser imports so it can be unit-tested with Vitest.
 
 /** How long one copy is used. A change in /admin/settings shows on public pages after at most this long. */
 export const SITE_CACHE_MS = 60_000;

@@ -562,3 +562,36 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** One extra local hop (IIS → the app's own process) per request, a few milliseconds. If Edu ever fails to start with City running, switch Edu to OutOfProcess too (option B).
 - **Revisit if:** The site moves to its own server or a plan that hosts one app per account.
 - **Learn more:** `deploy/deploy-api.ps1 -Diagnose` (turns on the startup log and downloads it); glossary "IIS".
+
+## 047 – The frontend is browser-only: static files on Cloudflare Pages
+- **Date:** 2026-12-18
+- **Status:** Asked user
+- **Context:** The pages were built on Cloudflare's servers by a Worker (decision 026) that held the secret `FRONTEND_KEY` and called the API. The owner's Edu project uses plain static files on Pages, and the visitor's browser calls the API. They wanted the same setup here and accepted an empty first page (data loads after the code runs).
+- **Options considered:** A – React Router "SPA mode" (`ssr: false`): same 29 routes and components, data loaded in the browser (`clientLoader` / `clientAction`) / B – keep the Worker / C – rewrite as a plain Vite + React app.
+- **Decision:** A. `npm run build` writes plain files to `frontend/build/client`; `deploy-frontend.ps1` uploads them with `wrangler pages deploy`. `app/lib/api.ts` is the browser's API client (`fetch` with `credentials: "include"`). Photos are shown through `photoUrl()` (API address + `/uploads/...`). `scripts/build-static.mjs` writes `_headers` (CSP with the hash of each inline script) and `robots.txt` after the build. The CSV template download became a button (SPA mode has no file-only routes). The one-minute site-info cache (039) stays, now per browser tab.
+- **Why:** No server code to run or pay for, same method as Edu, and almost no change to the pages themselves.
+- **Trade-offs:** Google sees place details only after the page's code runs (the first HTML is an empty shell). The API must be open to direct calls (decision 048). No server-side `<head>` tags, so link previews (WhatsApp, Facebook) show the generic title and image, not the place's. A 404 for an unknown address logs one harmless React hydration warning.
+- **Revisit if:** Search traffic matters and Google does not index the places well. Then add prerendering for the main pages or go back to server rendering.
+- **Learn more:** Glossary "SPA mode"; `frontend/app/lib/api.ts`, `frontend/scripts/build-static.mjs`. Supersedes 026, 039 (partly: the cache stays, per tab), 040 (headers now come from `_headers`) and 042 (the switch is a Pages custom domain, not a Worker route).
+
+## 048 – The API is open to direct calls: CORS plus an Origin check
+- **Date:** 2026-12-18
+- **Status:** Asked user
+- **Context:** A browser cannot keep a secret, so the shared key (decision 027) is gone. The API now gets calls straight from visitors' browsers on another site (`*.pages.dev`).
+- **Options considered:** A – CORS for our own site, plus an `Origin` check on every state-changing request / B – keep a key (useless: it would be visible in the page's code) / C – only CORS.
+- **Decision:** A. `Cors:AllowedOrigins` lists the allowed sites. `Api/OriginGuard.cs` refuses `POST/PUT/PATCH/DELETE` on `/api` whose `Origin` is not in that list; a request without `Origin` passes only if it carries no admin cookie. The `X-Frontend-Key` / `X-Visitor-IP` headers and `Frontend:Secret` were removed. Per-IP rate limits stay and now use the real client address (nobody can forge a header any more). The bot filter (scraper User-Agents) stays.
+- **Why:** The Origin check is what protects the login and forms from other websites once cookies are sent cross-site (decision 049). Rate limits per IP were already the real protection against copying the directory.
+- **Trade-offs:** Anyone can call the read-only API directly, within the rate limits. `Origin` is only sent by browsers, so this guards browsers, not scripts (scripts have no victim's cookies).
+- **Revisit if:** Someone copies the directory despite the limits. Add Cloudflare Turnstile or WAF rules in front of the API.
+- **Learn more:** Glossary "CORS", "Origin check"; `tests/CityGuide.Tests/CorsTests.cs`. Supersedes 027. Verify after the first deploy that IIS (OutOfProcess, decision 046) gives each request its real client IP: two different networks must not share one rate-limit bucket.
+
+## 049 – Admin sign-in by cross-site cookie (`SameSite=None`)
+- **Date:** 2026-12-18
+- **Status:** Asked user
+- **Context:** The admin pages (on `pages.dev`) call the API (on `itempurl.com`) from the browser. They are different sites, so the admin login cookie only travels if it is `SameSite=None; Secure`.
+- **Options considered:** A – keep the existing cookie login and 2-step code, made cross-site (like Edu CMS) / B – a token kept in the page (`localStorage`), sent as a header / C – wait for an own domain so both are on one site.
+- **Decision:** A. In production the admin cookie (`cg.admin`), the two 2-step cookies and the vote cookie (`cg.votes`, now set by the API itself) are `SameSite=None; Secure; HttpOnly`. `Cookies:CrossSite` switches this (default on in production, off in Development, where both run on `localhost`). The Origin check (048) stops other sites from using these cookies.
+- **Why:** No change to the login flow, the 2-step code or the lockout, and no secret stored where page scripts can read it.
+- **Trade-offs:** Safari/iPhone blocks cross-site cookies, so the admin cannot sign in there until the site has its own domain (pages and API as sibling subdomains). Chrome is phasing in similar limits. Admin works in Chrome and Edge now.
+- **Revisit if:** The own domain is ready: put the API on `api.<domain>` and set the cookies back to `Lax`/`Strict` (`Cookies__CrossSite=false`).
+- **Learn more:** Glossary "SameSite"; `src/CityGuide.Web/Api/OriginGuard.cs` (`CrossSiteCookies`).

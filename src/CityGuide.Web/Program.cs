@@ -37,12 +37,28 @@ builder.Services
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders(); // includes the authenticator-app provider used by 2-step login
 
+// CORS: the browser-only frontend (another site, *.pages.dev) calls this API with cookies, so it must be named here.
+// Forged cross-site POSTs are stopped by OriginGuard (cookies are SameSite=None in production, see CrossSiteCookies).
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (allowedOrigins.Length > 0)
+        p.WithOrigins(allowedOrigins.Select(x => x.TrimEnd('/')).ToArray());
+    p.AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+}));
+// The first step of 2-step login keeps its state in a cookie too.
+builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, o =>
+{
+    o.Cookie.SameSite = CrossSiteCookies.SameSite(builder.Configuration, builder.Environment);
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+
 // "Remember this browser" for 2-step login lasts 30 days.
 builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(IdentityConstants.TwoFactorRememberMeScheme, o =>
 {
     o.ExpireTimeSpan = TimeSpan.FromDays(30);
     o.Cookie.HttpOnly = true;
-    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SameSite = CrossSiteCookies.SameSite(builder.Configuration, builder.Environment);
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
@@ -61,7 +77,7 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.Name = "cg.admin";
     o.ExpireTimeSpan = TimeSpan.FromDays(7);
     o.Cookie.HttpOnly = true;
-    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SameSite = CrossSiteCookies.SameSite(builder.Configuration, builder.Environment);
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     o.SlidingExpiration = true;
     // The JSON API answers 401/403 instead of redirecting to the login page (the frontend sends the visitor there itself).
@@ -124,7 +140,7 @@ builder.Services.AddHostedService<ExpiryService>();
 
 // Behind nginx on a Linux server, nginx sets X-Forwarded-For and the app believes it. On SmarterASP.NET (IIS, decision 041)
 // nothing in front sets that header, so a visitor could write their own and dodge the per-IP limits: there,
-// ReverseProxy:TrustForwardedHeaders=false. The Worker's calls carry the visitor's address via FrontendGate either way.
+// ReverseProxy:TrustForwardedHeaders=false.
 var trustForwarded = builder.Configuration.GetValue("ReverseProxy:TrustForwardedHeaders", true);
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
@@ -142,17 +158,16 @@ var app = builder.Build();
 
 if (trustForwarded)
     app.UseForwardedHeaders();
-// Only our frontend may call /api; its requests carry the visitor's real IP (before the bot filter and rate limits).
-app.UseMiddleware<FrontendGate>();
+// CORS first: preflight (OPTIONS) answers must not meet the gate, and refusals still carry the CORS headers.
+app.UseCors();
+app.UseMiddleware<OriginGuard>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
-// Once the Worker serves the pages, this app answers only the API and the files the Worker passes through.
+// Once the Pages site serves the pages, this app answers only the API and the files the browser needs from it.
 if (app.Services.GetRequiredService<IOptions<FrontendOptions>>().Value.ApiOnly)
     app.UseMiddleware<ApiHostFilter>();
 
 if (StartupChecks.AdminPasswordProblem(app.Configuration["Admin:Password"], app.Environment.IsDevelopment()) is { } problem)
     throw new InvalidOperationException(problem);
-if (FrontendGate.SecretProblem(app.Configuration["Frontend:Secret"], app.Environment.IsDevelopment()) is { } secretProblem)
-    throw new InvalidOperationException(secretProblem);
 
 if (!app.Environment.IsDevelopment())
 {

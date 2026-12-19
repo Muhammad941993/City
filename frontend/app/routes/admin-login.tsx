@@ -3,18 +3,18 @@
 import { Form, data, redirect } from "react-router";
 import type { Route } from "./+types/admin-login";
 import { FormError } from "~/components/FormParts";
-import { adminCall, withCookies } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { safeReturn } from "~/lib/admin";
 import { pageMeta } from "~/lib/meta";
 import type { LoginResult } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const me = await adminCall(request, "GET", "/api/v1/admin/me", undefined, { allowAnonymous: true });
   if (me.status === 200) throw redirect("/admin");
   return { returnUrl: safeReturn(new URL(request.url).searchParams.get("returnUrl")) };
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const email = String(form.get("email") ?? "");
   const returnUrl = safeReturn(String(form.get("returnUrl") ?? ""));
@@ -25,10 +25,9 @@ export async function action({ request }: Route.ActionArgs) {
     { email, password: String(form.get("password") ?? "") },
     { allowAnonymous: true },
   );
-  const headers = withCookies(res.setCookies);
-  if (res.data?.status === "ok") return redirect(returnUrl, { headers });
-  if (res.data?.status === "twoFactor") return redirect(`/admin/login/code?returnUrl=${encodeURIComponent(returnUrl)}`, { headers });
-  return data({ error: res.data?.error ?? "حصلت مشكلة، جرّب تاني.", email }, { status: 400, headers });
+  if (res.data?.status === "ok") return redirect(returnUrl);
+  if (res.data?.status === "twoFactor") return redirect(`/admin/login/code?returnUrl=${encodeURIComponent(returnUrl)}`);
+  return data({ error: res.data?.error ?? "حصلت مشكلة، جرّب تاني.", email }, { status: 400 });
 }
 
 export function meta({ matches, location }: Route.MetaArgs) {

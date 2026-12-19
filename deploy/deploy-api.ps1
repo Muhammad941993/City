@@ -93,10 +93,10 @@ if (-not $PublishOnly) {
     $apiUrl = Get-ApiUrl $envValues
     $api = Get-ApiSettings $envValues
     [void](Get-Required $envValues 'ConnectionStrings__Default')
-    # Empty until there is a public address (no domain yet: the Worker's workers.dev address after its first deploy).
-    if (-not $api['Site__BaseUrl']) { Write-Host 'Note: Site__BaseUrl is empty. Set it to the pages'' address (workers.dev now, your domain later) and deploy the API again, so links in the sitemap and search results are right.' -ForegroundColor Yellow }
+    # Empty until there is a public address (no domain yet: the pages.dev address).
+    if (-not $api['Site__BaseUrl']) { Write-Host 'Note: Site__BaseUrl is empty. Set it to the pages'' address (pages.dev now, your domain later) and deploy the API again, so links in the sitemap and search results are right.' -ForegroundColor Yellow }
     elseif ($api['Site__BaseUrl'] -match 'example\.com') { throw '.env.smarter: Site__BaseUrl still has the example value. Empty it or set the real address.' }
-    if (-not $api['Frontend__Secret']) { Write-Host 'Warning: Frontend__Secret is empty, so the API answers 404 to the Worker.' -ForegroundColor Yellow }
+    if (-not $api['Cors__AllowedOrigins__0']) { Write-Host 'Warning: Cors__AllowedOrigins__0 is empty, so no browser site may call the API.' -ForegroundColor Yellow }
     if ($api['Admin__Password']) { Write-Host 'Note: Admin__Password is set. After your first login, empty it and deploy again.' -ForegroundColor Yellow }
     $publish = Read-PublishSettings (Get-Required $envValues 'DEPLOY_PUBLISH_SETTINGS') $envValues['DEPLOY_WEBDEPLOY_PASSWORD']
     $selfContained = Test-True $envValues['DEPLOY_SELF_CONTAINED']

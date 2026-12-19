@@ -8,18 +8,18 @@ import { FieldError, FormError, ImagePicker } from "~/components/FormParts";
 import { Icon } from "~/components/Icon";
 import { PropertyContactFields, PropertyDetailsFields } from "~/components/PropertyFields";
 import { Turnstile } from "~/components/Turnstile";
-import { apiGet } from "~/lib/api.server";
-import { submitMultipart } from "~/lib/forms.server";
+import { apiGet } from "~/lib/api";
+import { submitMultipart } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
 import type { PropertyFormOptions } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "add" };
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   return apiGet<PropertyFormOptions>(request, "/api/v1/forms/property");
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   return submitMultipart(request, "/api/v1/properties", form, "/submitted?kind=property");
 }

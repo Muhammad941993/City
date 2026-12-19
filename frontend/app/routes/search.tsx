@@ -7,14 +7,14 @@ import { Icon } from "~/components/Icon";
 import { Pager } from "~/components/Pager";
 import { PlaceCard } from "~/components/PlaceCard";
 import { PropertyCard } from "~/components/PropertyCard";
-import { apiGet } from "~/lib/api.server";
+import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { SearchPageResult } from "~/lib/types";
 
 /** Value of ?cat= that means "properties only" (same as the API). */
 const PROPERTIES_SCOPE = "_properties";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
   const api = new URLSearchParams();
   const text = q.get("q")?.trim().slice(0, 100);

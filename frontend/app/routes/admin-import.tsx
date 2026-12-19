@@ -1,18 +1,45 @@
 // /admin/import — bulk import of places from a CSV file: preview first, save only on confirm (port of Admin/Import.cshtml).
-// The file goes browser → Worker → API as a multipart form; the API keeps it for 30 minutes under a token until confirmed.
+// The file goes from the browser to the API as a multipart form; the API keeps it for 30 minutes under a token until confirmed.
+import { useState } from "react";
 import { Form, data, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/admin-import";
 import { AdminNav } from "~/components/AdminNav";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
-import type { ActionMessage, AdminImportInfo, AdminImportPreview } from "~/lib/types";
+import type { ActionMessage, AdminImportInfo, AdminImportPreview, ImportTemplate } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+/** The CSV template comes from the API as JSON (the sign-in cookie is needed), so the page saves it as a file itself. */
+function TemplateLink() {
+  const [failed, setFailed] = useState(false);
+  async function download() {
+    setFailed(false);
+    try {
+      const res = await adminCall<ImportTemplate>(new Request(window.location.href), "GET", "/api/v1/admin/import/template");
+      if (!res.data) throw new Error("empty");
+      const url = URL.createObjectURL(new Blob([res.data.content], { type: "text/csv;charset=utf-8" }));
+      const a = Object.assign(document.createElement("a"), { href: url, download: res.data.fileName });
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <>
+      <button type="button" className="link-btn" onClick={download}>
+        النموذج
+      </button>
+      {failed && <span className="error" role="alert"> (حصلت مشكلة، جرّب تاني)</span>}
+    </>
+  );
+}
+
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const res = await adminCall<AdminImportInfo>(request, "GET", "/api/v1/admin/import");
   return res.data!;
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const base = "/api/v1/admin/import";
@@ -71,7 +98,7 @@ function IssueTable({ rows }: { rows: { line: number; name: string; reason: stri
 }
 
 export default function AdminImport({ loaderData: d }: Route.ComponentProps) {
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof clientAction>();
   const busy = useNavigation().state !== "idle";
   const p = result?.kind === "preview" ? result.preview : null;
   const message = result && result.kind !== "preview" ? result : null;
@@ -127,7 +154,7 @@ export default function AdminImport({ loaderData: d }: Route.ComponentProps) {
         <h2>رفع ملف جديد</h2>
         <ol className="muted small">
           <li>
-            نزّل <a href="/admin/import/template">النموذج</a> واملاه في Excel.
+            نزّل <TemplateLink /> واملاه في Excel.
           </li>
           <li>احفظه بصيغة «CSV UTF-8».</li>
           <li>

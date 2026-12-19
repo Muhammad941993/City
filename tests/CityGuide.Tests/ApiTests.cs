@@ -19,8 +19,6 @@ namespace CityGuide.Tests;
 /// <summary>The JSON API for the separate frontend (decision 026): the key check, the real visitor IP, and the endpoints.</summary>
 public class ApiTests
 {
-    private const string Secret = "test-secret-0123456789abcdef0123456789";
-
     private static WebApplicationFactory<Program> Create(params (string Key, string Value)[] settings) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
@@ -30,12 +28,12 @@ public class ApiTests
             foreach (var (k, v) in settings) b.UseSetting(k, v);
         });
 
-    private static HttpClient Client(WebApplicationFactory<Program> f, string? key = null, string? visitorIp = null)
+    /// <summary>A client; `visitorIp` is the address the proxy in front (nginx / IIS) would report, via X-Forwarded-For.</summary>
+    private static HttpClient Client(WebApplicationFactory<Program> f, string? visitorIp = null)
     {
         var c = f.CreateClient();
         c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Chrome/120");
-        if (key is not null) c.DefaultRequestHeaders.Add(FrontendGate.KeyHeader, key);
-        if (visitorIp is not null) c.DefaultRequestHeaders.Add(FrontendGate.VisitorIpHeader, visitorIp);
+        if (visitorIp is not null) c.DefaultRequestHeaders.Add("X-Forwarded-For", visitorIp);
         return c;
     }
 
@@ -68,82 +66,39 @@ public class ApiTests
         return (places[0], pending);
     }
 
-    // ---------- The key check ----------
+    // ---------- Open API, per-IP limits (the browser calls the API directly) ----------
 
     [Fact]
-    public async Task Development_without_a_configured_key_the_api_is_open()
+    public async Task The_api_answers_without_any_key()
     {
         await using var f = Create();
         var site = await JsonAsync(Client(f), "/api/v1/site");
         Assert.StartsWith("دليل", site.GetProperty("siteName").GetString());
         Assert.True(site.GetProperty("features").GetProperty("suggestions").GetBoolean());
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("wrong-key")]
-    [InlineData(Secret + "x")]
-    public async Task With_a_configured_key_calls_without_it_are_refused(string? key)
-    {
-        await using var f = Create(("Frontend:Secret", Secret));
-        var r = await Client(f, key).GetAsync("/api/v1/site");
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-        Assert.Equal("application/json", r.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.OK, (await Client(f).GetAsync("/")).StatusCode);
     }
 
     [Fact]
-    public async Task With_the_right_key_the_api_answers_and_the_html_site_is_unaffected()
+    public async Task A_sent_frontend_key_or_visitor_ip_header_is_ignored()
     {
-        await using var f = Create(("Frontend:Secret", Secret));
-        await JsonAsync(Client(f, Secret), "/api/v1/home");
-        Assert.Equal(HttpStatusCode.OK, (await Client(f).GetAsync("/")).StatusCode); // pages never need the key
-    }
-
-    private static async Task<(int Status, string? Ip)> RunGateAsync(string environment, string? secret, string path, string? key, string? visitorIp)
-    {
-        var env = new FakeEnv { EnvironmentName = environment };
-        string? seenIp = null;
-        var gate = new FrontendGate(ctx => { seenIp = ctx.Connection.RemoteIpAddress?.ToString(); return Task.CompletedTask; },
-            Options.Create(new FrontendOptions { Secret = secret }), env, NullLogger<FrontendGate>.Instance);
-        var ctx = new DefaultHttpContext();
-        ctx.Request.Path = path;
-        ctx.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.1"); // what nginx/Cloudflare reported
-        ctx.Response.Body = new MemoryStream();
-        if (key is not null) ctx.Request.Headers[FrontendGate.KeyHeader] = key;
-        if (visitorIp is not null) ctx.Request.Headers[FrontendGate.VisitorIpHeader] = visitorIp;
-        await gate.InvokeAsync(ctx);
-        return (ctx.Response.StatusCode, seenIp);
+        // Old Worker headers must change nothing: the limit follows the connection's address, not a header anyone can write.
+        await using var f = Create(("RateLimits:GlobalPerMinute", "2"));
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 5; i++)
+        {
+            var c = Client(f);
+            c.DefaultRequestHeaders.Add("X-Visitor-IP", $"198.51.100.{i + 10}");
+            codes.Add((await c.GetAsync("/api/v1/home")).StatusCode);
+        }
+        Assert.Contains(HttpStatusCode.TooManyRequests, codes);
     }
 
     [Fact]
-    public async Task Production_without_a_configured_key_has_no_api()
+    public async Task Rate_limits_count_each_visitor_address_separately()
     {
-        var (status, _) = await RunGateAsync("Production", null, "/api/v1/site", null, null);
-        Assert.Equal(404, status);
-        var (pageStatus, _) = await RunGateAsync("Production", null, "/directory", null, null);
-        Assert.Equal(200, pageStatus);
-    }
-
-    [Fact]
-    public async Task Visitor_ip_is_used_only_with_the_right_key()
-    {
-        Assert.Equal("198.51.100.7", (await RunGateAsync("Production", Secret, "/api/v1/site", Secret, "198.51.100.7")).Ip);
-        Assert.Equal("2001:db8::5", (await RunGateAsync("Production", Secret, "/api/v1/site", Secret, "2001:db8::5")).Ip);
-
-        // Forged header without the key: ignored on pages, refused on the API.
-        Assert.Equal("203.0.113.1", (await RunGateAsync("Production", Secret, "/directory", null, "198.51.100.7")).Ip);
-        Assert.Equal(403, (await RunGateAsync("Production", Secret, "/api/v1/site", "nope", "198.51.100.7")).Status);
-
-        // Garbage in the IP header: keep the address we already had.
-        Assert.Equal("203.0.113.1", (await RunGateAsync("Production", Secret, "/api/v1/site", Secret, "not-an-ip")).Ip);
-    }
-
-    [Fact]
-    public async Task Rate_limits_count_each_visitor_separately_behind_the_frontend()
-    {
-        await using var f = Create(("Frontend:Secret", Secret), ("RateLimits:SearchPerMinute", "2"));
-        var a = Client(f, Secret, "198.51.100.1");
-        var b = Client(f, Secret, "198.51.100.2");
+        await using var f = Create(("RateLimits:SearchPerMinute", "2"));
+        var a = Client(f, "198.51.100.1");
+        var b = Client(f, "198.51.100.2");
 
         await JsonAsync(a, "/api/v1/search?q=test");
         await JsonAsync(a, "/api/v1/search?q=test");
@@ -151,15 +106,15 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal("application/json", limited.Content.Headers.ContentType?.MediaType);
 
-        await JsonAsync(b, "/api/v1/search?q=test"); // another visitor through the same Worker is not blocked
+        await JsonAsync(b, "/api/v1/search?q=test"); // another visitor is not blocked
     }
 
     [Fact]
-    public async Task Overall_limit_also_counts_each_visitor_separately_behind_the_frontend()
+    public async Task Overall_limit_also_counts_each_visitor_address_separately()
     {
-        await using var f = Create(("Frontend:Secret", Secret), ("RateLimits:GlobalPerMinute", "3"));
-        var a = Client(f, Secret, "198.51.100.1");
-        var b = Client(f, Secret, "2001:db8::9");
+        await using var f = Create(("RateLimits:GlobalPerMinute", "3"));
+        var a = Client(f, "198.51.100.1");
+        var b = Client(f, "2001:db8::9");
 
         for (var i = 0; i < 3; i++) await JsonAsync(a, "/api/v1/home");
         var limited = await a.GetAsync("/api/v1/site");
@@ -170,25 +125,13 @@ public class ApiTests
         for (var i = 0; i < 3; i++) await JsonAsync(b, "/api/v1/home");
     }
 
-    [Fact]
-    public async Task A_forged_visitor_ip_cannot_get_a_fresh_bucket()
-    {
-        // Rotating X-Visitor-IP without the key must not escape the limit: the API refuses the call outright.
-        await using var f = Create(("Frontend:Secret", Secret), ("RateLimits:GlobalPerMinute", "2"));
-        for (var i = 0; i < 5; i++)
-        {
-            var r = await Client(f, null, $"198.51.100.{i + 10}").GetAsync("/api/v1/home");
-            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-        }
-    }
-
     // ---------- SmarterASP.NET: no nginx in front (decision 041) ----------
 
     [Fact]
-    public async Task Api_only_host_serves_the_worker_addresses_and_hides_the_old_pages()
+    public async Task Api_only_host_serves_the_browser_addresses_and_hides_the_old_pages()
     {
-        await using var f = Create(("Frontend:Secret", Secret), ("Frontend:ApiOnly", "true"));
-        var worker = Client(f, Secret, "198.51.100.1");
+        await using var f = Create(("Frontend:ApiOnly", "true"));
+        var worker = Client(f, "198.51.100.1");
         var visitor = Client(f);
 
         var api = await worker.GetAsync("/api/v1/site");
@@ -205,13 +148,13 @@ public class ApiTests
             Assert.Contains("noindex", r.Headers.GetValues("X-Robots-Tag").Single());
         }
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/v1/site")).StatusCode); // still needs the key
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync("/api/v1/site")).StatusCode); // the browser calls the API directly: no key
     }
 
     [Fact]
     public async Task Without_api_only_the_old_pages_still_work()
     {
-        await using var f = Create(("Frontend:Secret", Secret));
+        await using var f = Create();
         Assert.Equal(HttpStatusCode.OK, (await Client(f).GetAsync("/directory")).StatusCode);
     }
 
@@ -238,17 +181,6 @@ public class ApiTests
             codes.Add((await c.GetAsync("/about")).StatusCode);
         }
         Assert.Contains(HttpStatusCode.TooManyRequests, codes);
-    }
-
-    [Theory]
-    [InlineData(null, false)]
-    [InlineData("", false)]
-    [InlineData("short", true)]
-    [InlineData(Secret, false)]
-    public void Short_secrets_stop_production_startup(string? secret, bool problem)
-    {
-        Assert.Equal(problem, FrontendGate.SecretProblem(secret, isDevelopment: false) is not null);
-        Assert.Null(FrontendGate.SecretProblem("short", isDevelopment: true));
     }
 
     // ---------- Endpoints ----------

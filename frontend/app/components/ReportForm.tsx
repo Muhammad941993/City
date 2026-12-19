@@ -2,7 +2,7 @@ import { Form, useNavigation } from "react-router";
 import { FormError } from "./FormParts";
 import { Icon } from "./Icon";
 import { Turnstile } from "./Turnstile";
-import type { FormErrors } from "~/lib/forms.server";
+import type { FormErrors } from "~/lib/forms";
 
 /**
  * "Report a problem" box on a place or listing page (port of the <details> report forms in Razor).

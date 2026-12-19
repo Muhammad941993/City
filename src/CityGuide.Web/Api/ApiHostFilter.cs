@@ -1,8 +1,8 @@
 namespace CityGuide.Web.Api;
 
 /// <summary>
-/// When <see cref="FrontendOptions.ApiOnly"/> is on (decision 041), this app answers only the addresses the Cloudflare
-/// Worker uses: the JSON API, uploaded photos, the sitemap, robots.txt, the manifest and the health check. The old Razor
+/// When <see cref="FrontendOptions.ApiOnly"/> is on (decision 041), this app answers only the addresses the Pages
+/// site's browser code uses: the JSON API, uploaded photos, the sitemap, robots.txt, the manifest and the health check. The old Razor
 /// pages and their CSS/JS answer 404, so search engines never find the site twice (once on the API host).
 /// On SmarterASP.NET there is no nginx in front to do this, so the app does it itself. Every answer also says
 /// "do not index": this host is never a page for people.

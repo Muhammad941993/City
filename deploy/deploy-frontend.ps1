@@ -1,23 +1,22 @@
 <#
 .SYNOPSIS
-  Tests, builds and deploys the Cloudflare Worker (the pages), then runs the smoke test against it (decisions 043, 045).
+  Tests, builds and deploys the pages (static files) to Cloudflare Pages, then runs the smoke test against them.
 
 .EXAMPLE
-  .\deploy\deploy-frontend.ps1             # deploy, then smoke-test
-  .\deploy\deploy-frontend.ps1 -SetKey     # deploy, then store Frontend__Secret as the Worker secret (first time / key change)
-  .\deploy\deploy-frontend.ps1 -DryRun     # tests + build + Cloudflare's checks, upload nothing, no login needed
+  .\deploy\deploy-frontend.ps1             # test, build, upload, then smoke-test
+  .\deploy\deploy-frontend.ps1 -DryRun     # tests + build only; uploads nothing, no Cloudflare login needed
 
 .NOTES
-  Reads .env.smarter (project root): DEPLOY_API_URL, DEPLOY_DOMAIN, DEPLOY_WORKERS_DEV_URL, DEPLOY_LIVE, and
-  Frontend__Secret for -SetKey. Cloudflare sign-in: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in that file, or
-  `npx wrangler login` once inside the frontend folder.
-  DEPLOY_LIVE=false: the Worker answers only on its workers.dev address. true: it also takes over DEPLOY_DOMAIN
-  through a Worker route (the switch, docs/SWITCHOVER.md step 6). Rollback: delete the route in the Cloudflare
-  dashboard (Workers -> cityguide-frontend -> Settings -> Domains & Routes) and set DEPLOY_LIVE=false.
+  The pages are plain files: the visitor's browser calls the API itself (decision: browser-only frontend).
+  Reads .env.smarter (project root): DEPLOY_API_URL (baked into the build), DEPLOY_PAGES_PROJECT, and for a custom
+  domain DEPLOY_DOMAIN + DEPLOY_LIVE. Cloudflare sign-in: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in that file,
+  or `npx wrangler login` once inside the frontend folder.
+  First time only, create the Pages project (a "classic" Pages project, production branch main):
+    cd frontend; npx wrangler pages project create cityguide-web --production-branch main
+  The API must list the pages address in Cors__AllowedOrigins__0 (deploy-api.ps1 sends it), or the browser blocks every call.
 #>
 [CmdletBinding()]
 param(
-    [switch]$SetKey,
     [switch]$SkipTests,
     [switch]$SkipSmoke,
     [switch]$DryRun
@@ -27,8 +26,8 @@ param(
 
 $values = Read-SmarterEnv
 $apiUrl = Get-ApiUrl $values
+$project = Get-Required $values 'DEPLOY_PAGES_PROJECT'
 $live = Test-True $values['DEPLOY_LIVE']
-# Only needed for the switch to your own domain; empty while there is none.
 $domain = if ($live) { Get-Required $values 'DEPLOY_DOMAIN' } else { $values['DEPLOY_DOMAIN'] }
 $frontend = Join-Path $RepoRoot 'frontend'
 
@@ -37,6 +36,7 @@ $saved = @{}
 foreach ($name in 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID') {
     if ($values[$name]) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $values[$name]) }
 }
+$savedApi = [Environment]::GetEnvironmentVariable('VITE_API_BASE_URL')
 
 Push-Location $frontend
 try {
@@ -52,40 +52,19 @@ try {
         Write-Ok 'all checks passed'
     }
 
-    Write-Step 'Building'
+    Write-Step "Building (the API address $apiUrl is baked into the files)"
+    [Environment]::SetEnvironmentVariable('VITE_API_BASE_URL', $apiUrl)
     Invoke-Checked 'build' { npm run build --silent }
-    Write-Ok 'build ready'
+    Write-Ok 'build ready: frontend\build\client'
 
-    $wranglerArgs = @('wrangler', 'deploy', '--var', "API_URL:$apiUrl")
-    if ($live) {
-        $wranglerArgs += @('--routes', "$domain/*")
-        Write-Host "LIVE: the Worker will answer $domain" -ForegroundColor Yellow
-    }
-    if ($DryRun) { $wranglerArgs += '--dry-run' }
-
-    Write-Step "Deploying the Worker$(if ($DryRun) { ' (dry run: nothing is uploaded)' })"
-    Invoke-Checked 'wrangler deploy' { npx @wranglerArgs }
     if ($DryRun) { Write-Host "`nDry run finished: nothing was uploaded."; return }
-    Write-Ok 'Worker deployed'
 
-    if ($SetKey) {
-        Write-Step 'Storing Frontend__Secret as the Worker secret FRONTEND_KEY'
-        $key = Get-Required $values 'Frontend__Secret'
-        if ($key -notmatch '^[0-9a-f]{64}$') { throw 'Frontend__Secret should be 64 hex characters (see the line above it in .env.smarter).' }
-        # Windows PowerShell may put an invisible byte-order mark in front of piped text, which corrupts the key (it
-        # happened on the first deploy): send it as plain UTF-8 without one.
-        $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-        Invoke-Checked 'wrangler secret put' { $key | npx wrangler secret put FRONTEND_KEY }   # piped in: never shown
-        Write-Ok 'key stored (takes effect within a few seconds)'
-        Start-Sleep -Seconds 5
-    }
+    Write-Step "Uploading to Cloudflare Pages (project $project)"
+    Invoke-Checked 'wrangler pages deploy' { npx wrangler pages deploy build/client --project-name $project --branch main --commit-dirty=true }
+    Write-Ok 'pages deployed'
 
     if (-not $SkipSmoke) {
-        $site = if ($live) { "https://$domain" } else { $values['DEPLOY_WORKERS_DEV_URL'] }
-        if (-not $site) {
-            Write-Host "`nPut the workers.dev address wrangler printed above into DEPLOY_WORKERS_DEV_URL in .env.smarter to run the smoke test." -ForegroundColor Yellow
-            return
-        }
+        $site = if ($live) { "https://$domain" } else { "https://$project.pages.dev" }
         Write-Step "Smoke test: $site"
         $smokeArgs = @('scripts/smoke.mjs', $site, $apiUrl)
         if ($live -and (Test-True $values['Frontend__ApiOnly'])) { $smokeArgs += '--api-only' }
@@ -93,5 +72,6 @@ try {
     }
 } finally {
     Pop-Location
+    [Environment]::SetEnvironmentVariable('VITE_API_BASE_URL', $savedApi)
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }

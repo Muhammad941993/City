@@ -44,7 +44,7 @@ export function pageMeta(o: Options) {
     { property: "og:url", content: url },
     { property: "og:type", content: "website" },
     { property: "og:locale", content: "ar_EG" },
-    { property: "og:image", content: baseUrl + ogImage },
+    { property: "og:image", content: /^https?:/.test(ogImage) ? ogImage : baseUrl + ogImage },
     { name: "twitter:card", content: "summary_large_image" },
   ];
   if (ogImage === "/img/share.png")

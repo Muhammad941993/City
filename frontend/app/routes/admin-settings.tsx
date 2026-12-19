@@ -2,16 +2,16 @@
 import { Form, data, useActionData } from "react-router";
 import type { Route } from "./+types/admin-settings";
 import { AdminNav } from "~/components/AdminNav";
-import { adminCall } from "~/lib/api.server";
+import { adminCall } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
 import type { ActionMessage, AdminSettings } from "~/lib/types";
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function clientLoader({ request }: Route.LoaderArgs) {
   const res = await adminCall<AdminSettings>(request, "GET", "/api/v1/admin/settings");
   return res.data!;
 }
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const base = "/api/v1/admin/settings";
@@ -35,7 +35,7 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 export default function AdminSettingsPage({ loaderData: d }: Route.ComponentProps) {
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof clientAction>();
   return (
     <div className="page">
       <AdminNav current="settings" />

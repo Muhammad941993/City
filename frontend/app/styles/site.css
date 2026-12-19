@@ -342,3 +342,6 @@ select.search-cat:focus { border-color: var(--primary); }
   .btn-wa-compact { width: auto; padding: 0 20px; }
   .wa-text { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 }
+
+/* A button that looks like a link (the CSV template download). */
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
