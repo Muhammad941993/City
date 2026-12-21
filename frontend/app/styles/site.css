@@ -131,7 +131,8 @@ textarea.input { min-height: 120px; resize: vertical; }
 .search-lg { min-height: 56px; background: var(--card); box-shadow: var(--shadow); }
 .field-validation-error, .error { color: var(--red); font-size: 14px; font-weight: 600; }
 .validation-summary-errors ul { margin: 0; padding-inline-start: 18px; color: var(--red); }
-.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Side-by-side fields start on the same line; a hint goes under its input (see PropertyFields) so labels and inputs stay level. */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
 .check input { width: 22px; height: 22px; accent-color: var(--primary); }
 
@@ -345,3 +346,6 @@ select.search-cat:focus { border-color: var(--primary); }
 
 /* A button that looks like a link (the CSV template download). */
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
+
+/* One height for every single-line field (a select used to be 1px taller than an input), so rows of fields line up exactly. */
+input.input, select.input { height: 52px; line-height: 1.5; }

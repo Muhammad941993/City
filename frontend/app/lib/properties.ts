@@ -22,6 +22,8 @@ const ENUM_FILTERS: Record<string, string[]> = {
   type: Object.keys(PROPERTY_TYPES),
   advertiser: [...ADVERTISERS],
   sort: Object.keys(PROPERTY_SORTS),
+  // Offers (the default, left out of the address) or what visitors are looking for.
+  kind: ["Offer", "Wanted"],
 };
 const NUMBER_FILTERS = ["area", "minPrice", "maxPrice", "minSize", "maxSize", "p"];
 
@@ -53,5 +55,5 @@ export function propertiesLink(current: URLSearchParams, changes: Record<string,
 
 /** True when any filter other than the sale/rent tab is set (the "مفعّلة" badge and the "clear" button). */
 export function hasAdvancedFilters(q: URLSearchParams) {
-  return ["type", "area", "minPrice", "maxPrice", "minSize", "maxSize", "advertiser", "sort"].some((k) => q.has(k));
+  return ["kind", "type", "area", "minPrice", "maxPrice", "minSize", "maxSize", "advertiser", "sort"].some((k) => q.has(k));
 }

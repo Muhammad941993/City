@@ -35,9 +35,11 @@ export async function clientLoader({ request }: Route.LoaderArgs) {
 /** The page heading, e.g. "شقة للإيجار في وسط البلد" (also used for the title and description). */
 function headingOf(q: URLSearchParams, areas: AreaItem[]) {
   const rent = q.get("purpose") === "Rent";
+  const wanted = q.get("kind") === "Wanted";
   const type = PROPERTY_TYPES[q.get("type") ?? ""];
   const area = areas.find((a) => String(a.id) === q.get("area"))?.name;
-  return `${type ?? "عقارات"} ${rent ? "للإيجار" : "للبيع"}` + (area ? ` في ${area}` : "");
+  const base = wanted ? `مطلوب ${type ?? "عقار"} ${rent ? "للإيجار" : "للشراء"}` : `${type ?? "عقارات"} ${rent ? "للإيجار" : "للبيع"}`;
+  return base + (area ? ` في ${area}` : "");
 }
 
 export function meta({ matches, location, loaderData }: Route.MetaArgs) {
@@ -57,6 +59,7 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
   const [raw] = useSearchParams();
   const q = cleanPropertyQuery(raw);
   const rent = q.get("purpose") === "Rent";
+  const wanted = q.get("kind") === "Wanted";
   const advanced = hasAdvancedFilters(q);
   const [open, setOpen] = useState(false);
 
@@ -123,6 +126,13 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
             </div>
             {rent && <input type="hidden" name="purpose" value="Rent" />}
             <label className="field">
+              عايز تشوف إيه؟
+              <select className="input" name="kind" defaultValue={q.get("kind") ?? ""}>
+                <option value="">عقارات معروضة</option>
+                <option value="Wanted">مطلوب (ناس بتدوّر على عقار)</option>
+              </select>
+            </label>
+            <label className="field">
               إيه النوع؟
               <select className="input" name="type" defaultValue={q.get("type") ?? ""}>
                 <option value="">كل الأنواع</option>
@@ -146,7 +156,8 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
             </label>
             <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="field" style={{ marginBottom: 4 }}>
-                السعر (جنيه){rent ? " — شهرياً" : ""}
+                {wanted ? "الميزانية (جنيه)" : "السعر (جنيه)"}
+                {rent ? " — شهرياً" : ""}
               </legend>
               <div className="grid-2">
                 <label>
@@ -161,7 +172,7 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
             </fieldset>
             <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="field" style={{ marginBottom: 4 }}>
-                المساحة (متر)
+                {wanted ? "أقل مساحة مطلوبة (متر)" : "المساحة (متر)"}
               </legend>
               <div className="grid-2">
                 <label>
@@ -174,14 +185,16 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
                 </label>
               </div>
             </fieldset>
-            <label className="field">
-              المعلن
-              <select className="input" name="advertiser" defaultValue={q.get("advertiser") ?? ""}>
-                <option value="">مالك أو سمسار</option>
-                <option value={ADVERTISERS[0]}>من المالك فقط</option>
-                <option value={ADVERTISERS[1]}>سمسار</option>
-              </select>
-            </label>
+            {!wanted && (
+              <label className="field">
+                المعلن
+                <select className="input" name="advertiser" defaultValue={q.get("advertiser") ?? ""}>
+                  <option value="">مالك أو سمسار</option>
+                  <option value={ADVERTISERS[0]}>من المالك فقط</option>
+                  <option value={ADVERTISERS[1]}>سمسار</option>
+                </select>
+              </label>
+            )}
             <label className="field">
               الترتيب
               <select className="input" name="sort" defaultValue={q.get("sort") ?? ""}>
@@ -206,10 +219,10 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
 
         <section className="stack" aria-live="polite">
           <div className="muted">
-            لقينا <b style={{ color: "var(--text)" }}>{list.total}</b> عقار
+            لقينا <b style={{ color: "var(--text)" }}>{list.total}</b> {wanted ? "طلب" : "عقار"}
           </div>
           {list.items.length === 0 ? (
-            <div className="card empty">مفيش عقارات بالمواصفات دي. جرب تغيّر الفلاتر.</div>
+            <div className="card empty">{wanted ? "مفيش طلبات بالمواصفات دي. جرب تغيّر الفلاتر." : "مفيش عقارات بالمواصفات دي. جرب تغيّر الفلاتر."}</div>
           ) : (
             <div className="prop-list">
               {list.items.map((p) => (

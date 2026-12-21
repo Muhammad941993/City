@@ -107,8 +107,9 @@ export function PropertyDetailsFields({
       </label>
       <div className="grid-2">
         <label className="field">
-          {wanted ? "أقصى ميزانية (بالجنيه)" : "السعر (بالجنيه)"} <span className="hint">للإيجار: الإيجار الشهري</span>
+          {wanted ? "أقصى ميزانية (بالجنيه)" : "السعر (بالجنيه)"}
           <input className="input" name="price" type="number" min={1} step={1} inputMode="numeric" placeholder="مثال: 1450000" required defaultValue={d?.price} />
+          <span className="hint">للإيجار: الإيجار الشهري</span>
           <FieldError errors={errors} name="price" />
         </label>
         <label className="field">
@@ -129,8 +130,9 @@ export function PropertyDetailsFields({
       </div>
       <div className="grid-2" hidden={type === "Land"}>
         <label className="field">
-          الدور <span className="hint">(0 = أرضي)</span>
+          الدور
           <input className="input" name="floor" type="number" min={-2} max={100} inputMode="numeric" disabled={type === "Land"} defaultValue={d?.floor ?? ""} />
+          <span className="hint">(0 = أرضي)</span>
         </label>
         <label className="field">
           التشطيب
@@ -171,11 +173,11 @@ export function PropertyContactFields({ d, errors, kind = "Offer" }: { d?: Prope
         <legend>إنت مين؟</legend>
         <label className="choice">
           <input type="radio" name="advertiserType" value="Owner" required defaultChecked={d?.advertiserType === "Owner"} />
-          <span>مالك العقار</span>
+          <span>{kind === "Wanted" ? "أنا اللي محتاج" : "مالك العقار"}</span>
         </label>
         <label className="choice">
           <input type="radio" name="advertiserType" value="Broker" required defaultChecked={d?.advertiserType === "Broker"} />
-          <span>سمسار</span>
+          <span>{kind === "Wanted" ? "سمسار بدوّر لعميل" : "سمسار"}</span>
         </label>
       </fieldset>
       <FieldError errors={errors} name="advertiserType" />

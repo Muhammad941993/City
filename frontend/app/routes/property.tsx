@@ -42,6 +42,7 @@ export function meta({ matches, location, loaderData: d }: Route.MetaArgs) {
       `${p.title}، ${p.area}، ${root.site.cityName}. السعر ${p.priceText}. المعلن: ${p.advertiserText}.` +
       (d.description ? ` ${d.description.slice(0, 140)}` : ""),
     canonicalPath: `/properties/${p.id}`,
+    noIndex: p.kind === "Wanted", // requests are short-lived and thin: not for search engines
     ogImage: d.images[0] ? photoUrl(d.images[0].url) : undefined,
   });
 }
@@ -57,7 +58,11 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
   const site = matches[0].loaderData.site;
   const p = d.card;
   const closed = p.isClosed;
+  const wanted = p.kind === "Wanted";
   const images = d.images;
+  // Back to the list the visitor came from: the same tab (sale/rent) and the same kind (offers/wanted).
+  const backFilters = [p.purpose === "Rent" && "purpose=Rent", wanted && "kind=Wanted"].filter(Boolean);
+  const backLink = "/properties" + (backFilters.length ? `?${backFilters.join("&")}` : "");
 
   return (
     <>
@@ -65,12 +70,12 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
         <div className="row">
           <Link
             className="icon-btn"
-            to={p.purpose === "Rent" ? "/properties?purpose=Rent" : "/properties"}
+            to={backLink}
             aria-label="رجوع للعقارات"
           >
             <Icon name="back" size={22} stroke={2.4} />
           </Link>
-          <span className="muted">عقارات {p.purposeText}</span>
+          <span className="muted">{wanted ? p.purposeText : `عقارات ${p.purposeText}`}</span>
         </div>
 
         {message && (
@@ -78,7 +83,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
             {message}
           </div>
         )}
-        {closed && <div className="notice notice-err">{p.closedText} — الإعلان ده مبقاش متاح.</div>}
+        {closed && <div className="notice notice-err">{p.closedText} — {wanted ? "الطلب ده اتقفل." : "الإعلان ده مبقاش متاح."}</div>}
 
         <div className="two-col">
           <div className="stack">
@@ -115,7 +120,11 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
                 {p.area}، {site.cityName} · نُشر {p.ago}
               </div>
               <div className="row wrap-row" style={{ gap: 6 }}>
-                <span className={`badge ${p.advertiser === "Owner" ? "badge-owner" : "badge-broker"}`}>{p.advertiserText}</span>
+                {wanted ? (
+                  <span className="badge badge-verified">{p.purposeText}</span>
+                ) : (
+                  <span className={`badge ${p.advertiser === "Owner" ? "badge-owner" : "badge-broker"}`}>{p.advertiserText}</span>
+                )}
                 {p.isVerified && (
                   <span className="badge badge-verified">
                     <Icon name="check" size={13} stroke={3.4} /> موثّق
@@ -124,7 +133,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
                 {p.isFeatured && <span className="badge badge-featured">مميز</span>}
               </div>
               <div className="facts">
-                <Fact k="المساحة" v={`${p.size} متر`} />
+                <Fact k={wanted ? "أقل مساحة" : "المساحة"} v={`${p.size} متر`} />
                 {p.rooms != null && <Fact k="الغرف" v={p.rooms} />}
                 {d.bathrooms != null && <Fact k="الحمامات" v={d.bathrooms} />}
                 {d.floor != null && <Fact k="الدور" v={d.floor === 0 ? "أرضي" : d.floor} />}
@@ -135,7 +144,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
 
             {d.description && (
               <section className="card pad stack">
-                <h2>وصف العقار</h2>
+                <h2>{wanted ? "تفاصيل الطلب" : "وصف العقار"}</h2>
                 <p style={{ whiteSpace: "pre-line" }}>{d.description}</p>
               </section>
             )}

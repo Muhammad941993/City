@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 /** A property listing in a list (port of _PropertyCard.cshtml). */
 export function PropertyCard({ property: p }: { property: Property }) {
   const url = `/properties/${p.id}`;
+  const wanted = p.kind === "Wanted";
   return (
     <article className="card prop-card">
       <Link className="media" to={url} tabIndex={-1} aria-hidden="true">
@@ -14,10 +15,11 @@ export function PropertyCard({ property: p }: { property: Property }) {
         ) : (
           <span className="placeholder-img">
             <Icon name="building" size={56} stroke={1.3} />
-            <span>لا توجد صور</span>
+            <span>{wanted ? "طلب عقار" : "لا توجد صور"}</span>
           </span>
         )}
         <span className="badges">
+          {wanted && <span className="badge badge-verified">{p.purposeText}</span>}
           {p.isClosed && <span className="badge badge-closed">{p.closedText}</span>}
           {p.isFeatured && !p.isClosed && <span className="badge badge-featured">مميز</span>}
         </span>
@@ -29,7 +31,7 @@ export function PropertyCard({ property: p }: { property: Property }) {
           {p.area} · {p.ago}
         </span>
         <span className="row wrap-row" style={{ gap: 6, marginTop: 4 }}>
-          <span className={`badge ${p.advertiser === "Owner" ? "badge-owner" : "badge-broker"}`}>{p.advertiserText}</span>
+          {!wanted && <span className={`badge ${p.advertiser === "Owner" ? "badge-owner" : "badge-broker"}`}>{p.advertiserText}</span>}
           {p.isVerified && (
             <span className="badge badge-verified">
               <Icon name="check" size={13} stroke={3.4} /> موثّق

@@ -10,6 +10,17 @@ describe("cleanPropertyQuery", () => {
   });
 });
 
+describe("the kind filter (offers or wanted)", () => {
+  it("accepts Offer and Wanted only", () => {
+    expect(cleanPropertyQuery(q("kind=Wanted&purpose=Rent")).toString()).toBe("purpose=Rent&kind=Wanted");
+    expect(cleanPropertyQuery(q("kind=Other")).toString()).toBe("");
+  });
+  it("counts as an active filter and survives changing the tab", () => {
+    expect(hasAdvancedFilters(q("kind=Wanted"))).toBe(true);
+    expect(propertiesLink(q("kind=Wanted"), { purpose: "Rent" })).toBe("/properties?kind=Wanted&purpose=Rent");
+  });
+});
+
 describe("propertiesLink", () => {
   it("changes one filter, keeps the rest and resets the page", () => {
     expect(propertiesLink(q("purpose=Rent&area=2&p=4"), { type: "Shop" })).toBe("/properties?purpose=Rent&area=2&type=Shop");
