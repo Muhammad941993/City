@@ -128,6 +128,7 @@ builder.Services.AddOpenApi();
 var rateLimits = builder.Configuration.GetSection("RateLimits").Get<RateLimitOptions>() ?? new RateLimitOptions();
 builder.Services.AddRateLimiter(o => RateLimits.Configure(o, rateLimits));
 builder.Services.AddSingleton<SiteSettingsService>();
+builder.Services.AddSingleton<IImageFiles, DiskImageFiles>();
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
 builder.Services.AddScoped<PlaceImport>();

@@ -11,6 +11,47 @@ public class ImageOptions
     public int FullWidth { get; set; } = 1280;
     public int ThumbWidth { get; set; } = 480;
     public int Quality { get; set; } = 75;
+
+    /// <summary>Where the files live: "disk" (default, <see cref="UploadPath"/>) or "r2" (Cloudflare R2, see <see cref="R2Options"/>).</summary>
+    public string Storage { get; set; } = "disk";
+}
+
+/// <summary>Where the finished image files are kept. The disk and Cloudflare R2 are the two implementations.</summary>
+public interface IImageFiles
+{
+    Task PutAsync(string fileName, byte[] data, CancellationToken ct = default);
+
+    /// <summary>Removes one file. True when it is gone afterwards (also when it never existed); false on a failure worth retrying.</summary>
+    bool Delete(string fileName);
+}
+
+/// <summary>Stores the files in a folder (local development, and the first production setup).</summary>
+public class DiskImageFiles : IImageFiles
+{
+    private readonly string _root;
+
+    public DiskImageFiles(IOptions<ImageOptions> opt, IWebHostEnvironment env)
+    {
+        _root = AppPaths.Resolve(opt.Value.UploadPath, env.ContentRootPath);
+        Directory.CreateDirectory(_root);
+    }
+
+    public Task PutAsync(string fileName, byte[] data, CancellationToken ct = default) =>
+        File.WriteAllBytesAsync(Path.Combine(_root, fileName), data, ct);
+
+    public bool Delete(string fileName)
+    {
+        try
+        {
+            var path = Path.Combine(_root, fileName);
+            if (File.Exists(path)) File.Delete(path);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>
@@ -25,17 +66,23 @@ public class ImageStore
     private static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     private readonly ImageOptions _opt;
-    private readonly string _root;
+    private readonly IImageFiles _files;
 
-    public ImageStore(IOptions<ImageOptions> opt, IWebHostEnvironment env)
+    /// <summary>With no <paramref name="files"/> the images go to the upload folder of <see cref="ImageOptions"/>.</summary>
+    public ImageStore(IOptions<ImageOptions> opt, IWebHostEnvironment env, IImageFiles? files = null)
     {
         _opt = opt.Value;
-        _root = AppPaths.Resolve(_opt.UploadPath, env.ContentRootPath);
-        Directory.CreateDirectory(_root);
+        _files = files ?? new DiskImageFiles(opt, env);
     }
 
-    public static string Url(string fileName) => $"/uploads/{fileName}.webp";
-    public static string ThumbUrl(string fileName) => $"/uploads/{fileName}_t.webp";
+    /// <summary>
+    /// The address in front of a file name: "/uploads" for files on the API's disk, the public bucket address for R2.
+    /// Set once at startup (Program.cs).
+    /// </summary>
+    public static string UrlPrefix { get; set; } = "/uploads";
+
+    public static string Url(string fileName) => $"{UrlPrefix}/{fileName}.webp";
+    public static string ThumbUrl(string fileName) => $"{UrlPrefix}/{fileName}_t.webp";
 
     /// <summary>Saves the image and returns its base file name, or an Arabic error message.</summary>
     public async Task<(string? FileName, string? Error)> SaveAsync(IFormFile file, CancellationToken ct = default)
@@ -51,12 +98,26 @@ public class ImageStore
         buffer.Position = 0;
 
         var name = Guid.NewGuid().ToString("N");
-        var error = Process(buffer, name);
-        return error is null ? (name, null) : (null, error);
+        var error = Process(buffer, out var full, out var thumb);
+        if (error is not null)
+            return (null, error);
+
+        try
+        {
+            await _files.PutAsync(name + ".webp", full!, ct);
+            await _files.PutAsync(name + "_t.webp", thumb!, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Delete(name);
+            return (null, "مقدرناش نحفظ الصورة.");
+        }
+        return (name, null);
     }
 
-    private string? Process(Stream input, string name)
+    private string? Process(Stream input, out byte[]? full, out byte[]? thumb)
     {
+        full = thumb = null;
         using var codec = SKCodec.Create(input);
         if (codec is null)
             return "الملف ده مش صورة.";
@@ -70,16 +131,12 @@ public class ImageStore
         using var oriented = Orient(decoded, codec.EncodedOrigin);
         var source = oriented ?? decoded;
 
-        if (!WriteWebp(source, _opt.FullWidth, Path.Combine(_root, name + ".webp")) ||
-            !WriteWebp(source, _opt.ThumbWidth, Path.Combine(_root, name + "_t.webp")))
-        {
-            Delete(name);
-            return "مقدرناش نحفظ الصورة.";
-        }
-        return null;
+        full = EncodeWebp(source, _opt.FullWidth);
+        thumb = EncodeWebp(source, _opt.ThumbWidth);
+        return full is null || thumb is null ? "مقدرناش نحفظ الصورة." : null;
     }
 
-    private bool WriteWebp(SKBitmap source, int maxWidth, string path)
+    private byte[]? EncodeWebp(SKBitmap source, int maxWidth)
     {
         SKBitmap? resized = null;
         try
@@ -89,16 +146,13 @@ public class ImageStore
             {
                 var h = Math.Max(1, (int)Math.Round(source.Height * (maxWidth / (double)source.Width)));
                 resized = source.Resize(new SKImageInfo(maxWidth, h), Sampling);
-                if (resized is null) return false;
+                if (resized is null) return null;
                 bmp = resized;
             }
 
             using var image = SKImage.FromBitmap(bmp);
             using var data = image.Encode(SKEncodedImageFormat.Webp, _opt.Quality);
-            if (data is null) return false;
-            using var fs = File.Create(path);
-            data.SaveTo(fs);
-            return true;
+            return data?.ToArray();
         }
         finally
         {
@@ -152,15 +206,14 @@ public class ImageStore
         return dst;
     }
 
-    public void Delete(string fileName)
+    /// <summary>Removes both files of an image. True when both are gone; false when one could not be removed (try again later).</summary>
+    public bool Delete(string fileName)
     {
         // File names are generated GUIDs; never trust anything else as a path.
         if (!Guid.TryParseExact(fileName, "N", out _))
-            return;
-        foreach (var f in new[] { fileName + ".webp", fileName + "_t.webp" })
-        {
-            var path = Path.Combine(_root, f);
-            if (File.Exists(path)) File.Delete(path);
-        }
+            return true;
+        var full = _files.Delete(fileName + ".webp");
+        var thumb = _files.Delete(fileName + "_t.webp");
+        return full && thumb;
     }
 }

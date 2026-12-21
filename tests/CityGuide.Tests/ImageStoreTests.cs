@@ -79,3 +79,91 @@ public class ImageStoreTests : IDisposable
         public string EnvironmentName { get; set; } = "Test";
     }
 }
+
+/// <summary>The image store works the same on top of any <see cref="IImageFiles"/> (disk now, Cloudflare R2 next).</summary>
+public class ImageStoreFilesTests
+{
+    private sealed class MemoryFiles : IImageFiles
+    {
+        public readonly Dictionary<string, byte[]> Stored = new();
+        public bool FailDelete;
+        public bool FailPut;
+
+        public Task PutAsync(string fileName, byte[] data, CancellationToken ct = default)
+        {
+            if (FailPut) throw new IOException("down");
+            Stored[fileName] = data;
+            return Task.CompletedTask;
+        }
+
+        public bool Delete(string fileName)
+        {
+            if (FailDelete) return false;
+            Stored.Remove(fileName);
+            return true;
+        }
+    }
+
+    private sealed class NoEnv : IWebHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Test";
+        public string ApplicationName { get; set; } = "t";
+        public string ContentRootPath { get; set; } = Path.GetTempPath();
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+        public string WebRootPath { get; set; } = Path.GetTempPath();
+        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    private static IFormFile Png()
+    {
+        using var bmp = new SKBitmap(400, 300);
+        bmp.Erase(SKColors.Teal);
+        using var img = SKImage.FromBitmap(bmp);
+        var bytes = img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+        return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "images", "a.png");
+    }
+
+    private static ImageStore Store(IImageFiles files) =>
+        new(Options.Create(new ImageOptions()), new NoEnv(), files);
+
+    [Fact]
+    public async Task Save_puts_the_full_image_and_the_thumbnail_and_delete_removes_both()
+    {
+        var files = new MemoryFiles();
+        var store = Store(files);
+        var (name, error) = await store.SaveAsync(Png());
+        Assert.Null(error);
+        Assert.Equal(new[] { name + ".webp", name + "_t.webp" }.OrderBy(x => x), files.Stored.Keys.OrderBy(x => x));
+
+        Assert.True(store.Delete(name!));
+        Assert.Empty(files.Stored);
+    }
+
+    [Fact]
+    public async Task A_failing_put_returns_an_error_and_leaves_nothing_behind()
+    {
+        var files = new MemoryFiles { FailPut = true };
+        var (name, error) = await Store(files).SaveAsync(Png());
+        Assert.Null(name);
+        Assert.NotNull(error);
+        Assert.Empty(files.Stored);
+    }
+
+    [Fact]
+    public async Task Delete_reports_failure_so_the_caller_can_try_again_later()
+    {
+        var files = new MemoryFiles();
+        var store = Store(files);
+        var (name, _) = await store.SaveAsync(Png());
+        files.FailDelete = true;
+        Assert.False(store.Delete(name!));
+        Assert.Equal(2, files.Stored.Count);
+    }
+
+    [Fact]
+    public void Urls_follow_the_configured_prefix()
+    {
+        Assert.Equal("/uploads/abc.webp", ImageStore.Url("abc"));
+        Assert.Equal("/uploads/abc_t.webp", ImageStore.ThumbUrl("abc"));
+    }
+}

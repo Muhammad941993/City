@@ -595,3 +595,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Safari/iPhone blocks cross-site cookies, so the admin cannot sign in there until the site has its own domain (pages and API as sibling subdomains). Chrome is phasing in similar limits. Admin works in Chrome and Edge now.
 - **Revisit if:** The own domain is ready: put the API on `api.<domain>` and set the cookies back to `Lax`/`Strict` (`Cookies__CrossSite=false`).
 - **Learn more:** Glossary "SameSite"; `src/CityGuide.Web/Api/OriginGuard.cs` (`CrossSiteCookies`).
+
+## 050 – Image files sit behind a small storage interface (`IImageFiles`)
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** Photos are saved on the SmarterASP.NET disk. The owner wants them in Cloudflare R2 (decision 051), but the resize/WebP code, the callers and the tests should not change.
+- **Options considered:** A – an interface with two implementations (disk, R2), chosen by `Images:Storage` / B – rewrite `ImageStore` for R2 only / C – a separate sync job that copies the folder to R2.
+- **Decision:** A. `ImageStore` still decodes, rotates and encodes the image; it then hands the two finished files (`{name}.webp`, `{name}_t.webp`) to `IImageFiles.PutAsync`. `Delete` now returns true/false so a caller (the cleanup job, decision 052) can tell a failed removal and retry. `ImageStore.UrlPrefix` is `/uploads` for the disk and the public bucket address for R2.
+- **Why:** Local development and tests keep using the disk with no cloud account, and there is one place that knows about storage.
+- **Trade-offs:** Delete is synchronous (R2 delete waits for the network); fine for admin actions and a background job.
+- **Revisit if:** A third storage is needed or deletes become slow.
+- **Learn more:** `Services/ImageStore.cs`, `tests/CityGuide.Tests/ImageStoreTests.cs`.
