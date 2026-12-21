@@ -628,3 +628,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Deletion is permanent, with no recycle bin: run `deploy/backup-database.ps1` before relying on it. An ended property can exist up to 12 hours after its end time, but public pages already hide it (`WherePubliclyVisible`). Closed (sold/rented) properties are not touched by the job.
 - **Revisit if:** Someone loses a listing by mistake (add a grace period), or sold listings should also be cleaned.
 - **Learn more:** `Services/ListingCleanup.cs`, `Domain/ListingRules.cs`, `tests/CityGuide.Tests/ListingCleanupTests.cs`.
+
+## 053 – Wanted listings share the property table: a `Kind` field (Offer / Wanted)
+- **Date:** 2026-12-21
+- **Status:** Asked user
+- **Context:** Properties could only be offers ("I have a property for sale/rent"). The owner wants visitors to also post what they look for ("I want to buy" / "I need to rent") and to filter for it, without changing the current look.
+- **Options considered:** A – one new field `Kind` on `Property`, same table and screens / B – a separate "requests" table and pages / C – only a text note in the description.
+- **Decision:** A. `Kind` is Offer (default) or Wanted, next to Purpose (Sale/Rent). For a wanted listing the price is the highest budget and the size the smallest ("حتى 900,000 جنيه", "من 100 متر"); photos are optional (an offer still needs one). Admin approval, days, AutoDelete and the photo limit are the same. The default list, home page, global search, similar listings and sitemap show **offers only**; wanted listings appear with the filter "مطلوب" (`?kind=Wanted`) and on their own page, which is `noindex`. Old pages and old forms send no kind, so they keep creating offers. Form fields were also levelled: hints sit under their input and single-line fields share one height.
+- **Why:** The smallest change that reuses moderation, expiry, photos and filters, and leaves the existing offers untouched (migration default Offer).
+- **Trade-offs:** Wanted listings reuse the price/size columns with another meaning, so a "price" filter means "budget" in that view. There is no automatic matching of wanted listings to offers yet.
+- **Revisit if:** Wanted listings become many (add matching, alerts or their own page), or need fields that offers do not have.
+- **Learn more:** `Domain/Enums.cs` (`ListingKind`), `Services/PropertySearch.cs`, `frontend/app/components/PropertyFields.tsx`.

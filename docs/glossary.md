@@ -152,6 +152,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A downloadable library for .NET projects, listed in the `.csproj` file.
 **In this project:** EF Core, Identity, Npgsql, SkiaSharp and others; see the `.csproj` files (decision 001).
 
+### Offer / Wanted (listing kind)
+**What it is:** An offer is a property someone has to sell or rent. A wanted listing is a request: someone looking to buy or rent, with a maximum budget and a minimum size.
+**In this project:** `Property.Kind` (decision 053). The properties page shows offers by default and wanted listings with the filter "مطلوب".
+
 ### OpenAPI
 **What it is:** A standard JSON file that lists an API's addresses, parameters and response shapes. Tools can read it to generate client code, such as TypeScript types.
 **In this project:** `/openapi/v1.json`, Development only (decision 028).
