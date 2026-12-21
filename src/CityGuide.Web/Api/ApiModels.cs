@@ -121,7 +121,7 @@ public class ApiMapper(CityClock clock, FeatureService features, Microsoft.Exten
         return new PropertyCard(
             p.Id, p.Title, p.Purpose, p.Purpose.Ar(), p.Type, p.Type.Ar(), p.Price, Fmt.Price(p), p.Size, p.Rooms,
             p.Area?.Name ?? "", p.AdvertiserType, p.AdvertiserType.Ar(), p.IsVerified, p.IsFeatured, closed,
-            closed ? p.Purpose.ClosedText() : null, img is null ? null : ImageStore.ThumbUrl(img.FileName),
+            closed ? p.Purpose.ClosedText(p.Kind) : null, img is null ? null : ImageStore.ThumbUrl(img.FileName),
             Fmt.Ago(p.PublishedAt ?? p.CreatedAt, clock.UtcNow), Phone.TelLink(p.AdvertiserPhone),
             Phone.WhatsAppLink(p.AdvertiserPhone, $"السلام عليكم، بخصوص إعلان {p.Title} على {site.Value.SiteName}"));
     }

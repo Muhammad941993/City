@@ -99,6 +99,9 @@ public class PlaceInput : IValidatableObject
 /// <summary>Form fields for a property listing.</summary>
 public class PropertyInput : IValidatableObject
 {
+    /// <summary>Offer or Wanted. Left empty, a new listing is an offer and an existing one keeps its kind.</summary>
+    public ListingKind? Kind { get; set; }
+
     [Required(ErrorMessage = "اختار بيع ولا إيجار")]
     public ListingPurpose? Purpose { get; set; }
 
@@ -149,6 +152,7 @@ public class PropertyInput : IValidatableObject
 
     public static PropertyInput From(Property p) => new()
     {
+        Kind = p.Kind,
         Purpose = p.Purpose,
         Type = p.Type,
         Price = p.Price,
@@ -167,6 +171,7 @@ public class PropertyInput : IValidatableObject
 
     public void ApplyTo(Property p)
     {
+        if (Kind is { } kind) p.Kind = kind;
         p.Purpose = Purpose!.Value;
         p.Type = Type!.Value;
         p.Price = Price!.Value;

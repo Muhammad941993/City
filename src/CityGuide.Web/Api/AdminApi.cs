@@ -191,7 +191,7 @@ public static class AdminApi
                 p.Id, p.Title, Fmt.Price(p), Fmt.Date(clock.ToLocal(p.ExpiresAt!.Value)),
                 Phone.WhatsAppLink(p.AdvertiserPhone,
                     $"السلام عليكم يا {p.AdvertiserName}، إعلان {p.Title} على {siteName} هيخلص يوم {Fmt.Date(clock.ToLocal(p.ExpiresAt!.Value))}. تحب نجدده ولا العقار اتباع/اتأجر؟"),
-                p.Purpose.ClosedText(), p.AutoDelete)).ToList(),
+                p.Purpose.ClosedText(p.Kind), p.AutoDelete)).ToList(),
             reports.Select(r => new AdminReport(
                 r.Id, r.IsRemovalRequest, r.PlaceId, r.Place?.Name, r.Place is null ? null : Phone.Display(r.Place.Phone),
                 r.PropertyId, r.Property?.Title, Fmt.Ago(r.CreatedAt, now), r.DisplayMessage)).ToList(),

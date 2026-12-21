@@ -137,6 +137,12 @@ public class Property
     public bool IsFeatured { get; set; }
 
     /// <summary>
+    /// Offer (default): the advertiser has this property. Wanted: a visitor is looking for one, so <see cref="Price"/> is the
+    /// highest budget and <see cref="Size"/> the smallest size they accept.
+    /// </summary>
+    public ListingKind Kind { get; set; } = ListingKind.Offer;
+
+    /// <summary>
     /// True (default): when <see cref="ExpiresAt"/> passes, the listing and its photos are deleted for good.
     /// False: it is only marked expired and stays for the admin to renew or delete.
     /// </summary>
@@ -155,12 +161,14 @@ public class Property
 
     public List<PropertyImage> Images { get; set; } = new();
 
-    /// <summary>e.g. "شقة للبيع · 140 متر · 3 غرف".</summary>
+    /// <summary>e.g. "شقة للبيع · 140 متر · 3 غرف", or for a wanted listing "مطلوب شقة للشراء · من 100 متر".</summary>
     public string Title
     {
         get
         {
-            var t = $"{Type.Ar()} {Purpose.Ar()} · {Size} متر";
+            var t = Kind == ListingKind.Wanted
+                ? $"مطلوب {Type.Ar()} {(Purpose == ListingPurpose.Sale ? "للشراء" : "للإيجار")} · من {Size} متر"
+                : $"{Type.Ar()} {Purpose.Ar()} · {Size} متر";
             return Rooms is > 0 ? $"{t} · {Rooms} غرف" : t;
         }
     }

@@ -314,6 +314,9 @@ namespace CityGuide.Web.Data.Migrations
                     b.Property<bool>("IsVerified")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<string>("MapUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

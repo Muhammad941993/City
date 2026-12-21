@@ -47,10 +47,14 @@ public static class Fmt
 
     public static string Price(decimal price) => price.ToString("#,0", Num);
 
-    public static string Price(CityGuide.Web.Domain.Property p) =>
-        p.Purpose == CityGuide.Web.Domain.ListingPurpose.Rent
+    /// <summary>"900,000 جنيه" (rent: "… جنيه شهرياً"); a wanted listing shows its highest budget: "حتى 900,000 جنيه".</summary>
+    public static string Price(CityGuide.Web.Domain.Property p)
+    {
+        var text = p.Purpose == CityGuide.Web.Domain.ListingPurpose.Rent
             ? $"{Price(p.Price)} جنيه شهرياً"
             : $"{Price(p.Price)} جنيه";
+        return p.Kind == CityGuide.Web.Domain.ListingKind.Wanted ? "حتى " + text : text;
+    }
 
     /// <summary>"منذ ساعتين", "منذ 3 أيام"…</summary>
     public static string Ago(DateTime utc, DateTime nowUtc)

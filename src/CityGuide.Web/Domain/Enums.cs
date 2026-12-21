@@ -17,6 +17,13 @@ public enum ListingPurpose
     Rent = 1,
 }
 
+/// <summary>What a property listing is: something the advertiser has (Offer), or something a visitor is looking for (Wanted).</summary>
+public enum ListingKind
+{
+    Offer = 0,
+    Wanted = 1,
+}
+
 public enum PropertyType
 {
     Apartment = 0,
@@ -60,6 +67,10 @@ public static class EnumText
 
     public static string Ar(this ListingPurpose p) => p == ListingPurpose.Sale ? "للبيع" : "للإيجار";
 
+    /// <summary>"للبيع" / "للإيجار" for an offer, "مطلوب للشراء" / "مطلوب للإيجار" for a wanted listing.</summary>
+    public static string Ar(this ListingKind k, ListingPurpose p) =>
+        k == ListingKind.Offer ? p.Ar() : p == ListingPurpose.Sale ? "مطلوب للشراء" : "مطلوب للإيجار";
+
     public static string Ar(this PropertyType t) => t switch
     {
         PropertyType.Apartment => "شقة",
@@ -90,4 +101,7 @@ public static class EnumText
 
     /// <summary>"تم البيع" or "تم التأجير" depending on purpose.</summary>
     public static string ClosedText(this ListingPurpose p) => p == ListingPurpose.Sale ? "تم البيع" : "تم التأجير";
+
+    /// <summary>Like <see cref="ClosedText(ListingPurpose)"/>, and "تم إيجاد عقار" for a wanted listing that found what it needed.</summary>
+    public static string ClosedText(this ListingPurpose p, ListingKind k) => k == ListingKind.Wanted ? "تم إيجاد عقار" : p.ClosedText();
 }

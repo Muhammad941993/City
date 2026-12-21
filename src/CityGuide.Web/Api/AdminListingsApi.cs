@@ -211,7 +211,7 @@ public static class AdminListingsApi
                 p.Finishing?.ToString(), p.Description, p.MapUrl, p.AdvertiserName, p.AdvertiserPhone, p.AdvertiserType.ToString()),
             p.Status.ToString(), p.Status.Ar(), p.RejectionReason,
             p.PublishedAt is { } pub ? Fmt.Date(clock.ToLocal(pub)) : null, p.ExpiresAt is { } exp ? Fmt.Date(clock.ToLocal(exp)) : null,
-            ListingRules.IsPubliclyVisible(p, clock.UtcNow), p.IsVerified, p.IsFeatured, p.Purpose.ClosedText(),
+            ListingRules.IsPubliclyVisible(p, clock.UtcNow), p.IsVerified, p.IsFeatured, p.Purpose.ClosedText(p.Kind),
             p.Images.OrderBy(i => i.SortOrder).Select(i => new AdminImageRef(i.Id, ImageStore.ThumbUrl(i.FileName))).ToList(),
             p.AutoDelete, site.Value.DefaultPropertyDays, site.Value.MaxPropertyPhotos));
     }

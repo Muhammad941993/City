@@ -210,4 +210,44 @@ public class FeatureTests
     [InlineData("/Admin/Taxonomy", null)]
     public void Pages_map_to_their_feature(string path, string? key) =>
         Assert.Equal(key, FeatureService.KeyForPage(path));
+
+    [Fact]
+    public void A_listing_is_an_offer_by_default_and_reads_as_before()
+    {
+        var p = new Property { Type = PropertyType.Apartment, Purpose = ListingPurpose.Sale, Size = 140, Rooms = 3, Price = 1_450_000 };
+        Assert.Equal(ListingKind.Offer, p.Kind);
+        Assert.Equal("شقة للبيع · 140 متر · 3 غرف", p.Title);
+        Assert.Equal("1,450,000 جنيه", Fmt.Price(p));
+        Assert.Equal("للبيع", ListingKind.Offer.Ar(ListingPurpose.Sale));
+        Assert.Equal("تم البيع", ListingPurpose.Sale.ClosedText(ListingKind.Offer));
+    }
+
+    [Theory]
+    [InlineData(ListingPurpose.Sale, "مطلوب شقة للشراء · من 100 متر", "حتى 900,000 جنيه", "مطلوب للشراء")]
+    [InlineData(ListingPurpose.Rent, "مطلوب شقة للإيجار · من 100 متر", "حتى 900,000 جنيه شهرياً", "مطلوب للإيجار")]
+    public void A_wanted_listing_says_what_is_looked_for_the_budget_and_the_smallest_size(ListingPurpose purpose, string title, string price, string label)
+    {
+        var p = new Property { Kind = ListingKind.Wanted, Type = PropertyType.Apartment, Purpose = purpose, Size = 100, Price = 900_000 };
+        Assert.Equal(title, p.Title);
+        Assert.Equal(price, Fmt.Price(p));
+        Assert.Equal(label, ListingKind.Wanted.Ar(purpose));
+        Assert.Equal("تم إيجاد عقار", purpose.ClosedText(ListingKind.Wanted));
+    }
+
+    [Fact]
+    public void Editing_keeps_the_kind_unless_the_form_names_one()
+    {
+        var p = new Property { Kind = ListingKind.Wanted };
+        var input = new PropertyInput
+        {
+            Purpose = ListingPurpose.Sale, Type = PropertyType.Land, Price = 1, Size = 1, AreaId = 1,
+            AdvertiserName = "x", AdvertiserPhone = "01012345678", AdvertiserType = AdvertiserType.Owner,
+        };
+        input.ApplyTo(p);
+        Assert.Equal(ListingKind.Wanted, p.Kind);   // an old form that sends no kind changes nothing
+        input.Kind = ListingKind.Offer;
+        input.ApplyTo(p);
+        Assert.Equal(ListingKind.Offer, p.Kind);
+        Assert.Equal(ListingKind.Offer, PropertyInput.From(p).Kind);
+    }
 }

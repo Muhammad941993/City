@@ -172,7 +172,8 @@ public static class FormsApi
         var errors = Validate(input);
         if (input.AreaId is { } a && !await db.Areas.AnyAsync(x => x.Id == a))
             errors["areaId"] = "اختار المنطقة";
-        if (!form.Files.Any(f => f.Length > 0))
+        // An offer needs a photo; someone looking for a property (Wanted) has nothing to show.
+        if (input.Kind != ListingKind.Wanted && !form.Files.Any(f => f.Length > 0))
             errors["images"] = "ضيف صورة واحدة على الأقل.";
         if (errors.Count > 0)
             return TypedResults.BadRequest(new FormError(null, errors));
@@ -222,6 +223,7 @@ public static class FormsApi
     {
         return new PropertyInput
         {
+            Kind = Enum.TryParse<ListingKind>(Text(form, "kind"), out var kind) && Enum.IsDefined(kind) ? kind : null,
             Purpose = Enum.TryParse<ListingPurpose>(Text(form, "purpose"), out var purpose) && Enum.IsDefined(purpose) ? purpose : null,
             Type = Enum.TryParse<PropertyType>(Text(form, "type"), out var type) && Enum.IsDefined(type) ? type : null,
             Price = Decimal(form, "price"),
