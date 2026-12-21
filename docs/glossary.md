@@ -16,9 +16,17 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A permanent record of who did what and when, kept separate from the data that was changed so it survives deletions.
 **In this project:** The `AdminLog` table, written by `Services/AdminLog.cs` and shown at `/admin/log` (decision 023).
 
+### AutoDelete (property flag)
+**What it is:** A yes/no setting on each property. Yes (the default): when its time ends, the property and its photos are deleted for good. No: it is only marked "expired" and stays for the admin.
+**In this project:** `Property.AutoDelete`, handled by `Services/ListingCleanup.cs` (decision 052). The admin sets it on the property's edit page.
+
 ### BOM (byte order mark)
 **What it is:** An invisible 3-byte marker at the start of a UTF-8 text file. Excel writes one when you save «CSV UTF-8» and needs one to show Arabic correctly when opening a file.
 **In this project:** The import ignores it when reading; the downloadable template includes it (decision 016).
+
+### Bucket (object storage)
+**What it is:** A named container for files in a cloud storage service, like a folder you reach over the internet. Every file in it has a key (its name).
+**In this project:** The R2 bucket `cityguide-photos` holds the property photos (decision 051).
 
 ### Burstable tier / SKU (Azure)
 **What it is:** A "SKU" is Azure's name for a size/price option. The Burstable tier is the cheapest family of database sizes: it runs at a low baseline and saves up credits so it can briefly run faster when busy. B1ms = 1 vCore, 2 GB RAM; B2s = 2 vCores, 4 GB RAM.
@@ -27,6 +35,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Canonical URL
 **What it is:** A `<link rel="canonical">` tag telling search engines which address is the "real" one for a page, so `/places/5?utm_source=whatsapp` and `/places/5` count as one page instead of two.
 **In this project:** Added in `_Layout.cshtml` by `Seo.Canonical`, which drops tracking parameters (decision 021).
+
+### Cloudflare R2
+**What it is:** Cloudflare's file storage. It speaks the same language as Amazon S3, gives 10 GB free per account, and charges nothing for downloads.
+**In this project:** Optional home of the photos (`Images:Storage=r2`, `Services/R2ImageFiles.cs`, decisions 050–051).
 
 ### Content-Security-Policy (CSP)
 **What it is:** A response header telling the browser exactly which scripts, styles, fonts and frames a page may load; everything else is blocked. It limits the damage if an attacker ever manages to inject code into a page.
@@ -168,6 +180,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A random key that stands for a file the server has checked but not yet saved. The visitor (or admin) confirms with the key instead of uploading the file twice; it expires, and works once.
 **In this project:** The CSV import (`Api/AdminImportApi.cs`, decision 038): preview returns a token, confirm uses it within 30 minutes.
 
+### Public bucket address (r2.dev)
+**What it is:** The web address Cloudflare gives a bucket when you switch on "public access", like `https://pub-xxxx.r2.dev`. Anyone who knows a file's name can open it.
+**In this project:** `R2__PublicBaseUrl`: photo links in the pages point here, and the page's CSP `img-src` lists it. Photo names are random, so they cannot be guessed.
+
 ### Rate limiting
 **What it is:** Capping how many requests one visitor (here, one IP address) can make in a time window; extra requests get HTTP 429 "Too Many Requests".
 **In this project:** `Services/RateLimits.cs` limits page views overall, the directory, search, admin login, the public forms and `/suggestions` (decisions 008 and 010). The numbers are configurable in `appsettings.json` under `RateLimits`.
@@ -179,6 +195,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Resource route (React Router)
 **What it is:** A route with no page, only a loader or action that returns a raw response (a file, JSON, an image).
 **In this project:** `routes/admin-import-template.tsx` serves the CSV template as a download (decision 038).
+
+### S3 API
+**What it is:** The standard way programs talk to file storage (put, get, delete a file), first made by Amazon S3 and copied by R2 and many others.
+**In this project:** `R2ImageFiles` uses the AWS SDK (`AWSSDK.S3`) against R2's S3-compatible address.
 
 ### SameSite (cookie setting)
 **What it is:** Says whether a browser sends a cookie when the request comes from another website. `Strict`/`Lax`: mostly no. `None` (with `Secure`): yes, always.

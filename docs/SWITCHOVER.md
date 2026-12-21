@@ -23,6 +23,20 @@
 > (IIS OutOfProcess should pass each visitor's real address; if everyone shares one bucket, tell me).
 > The custom-domain switch (step 6 below) is now: add the domain to the Pages project in the dashboard (Custom domains).
 
+> ## Photos in Cloudflare R2 (decision 051) and timed properties (052)
+>
+> Until you do this, photos stay on the server disk (`Images__Storage=disk`). To move to R2:
+>
+> 1. Cloudflare dashboard → **R2 Object Storage**. (A payment method must be on the account; the first 10 GB are free.) → **Create bucket**, name `cityguide-photos`, location automatic.
+> 2. Open the bucket → **Settings** → **Public access** → **R2.dev subdomain** → **Allow Access**, type the word it asks for. Copy the address, like `https://pub-1234abcd.r2.dev`. (Free and fine to start; for a busy site, connect your own domain here later.)
+> 3. R2 overview → **Manage API tokens** → **Create API token** → permission **Object Read & Write**, apply to **specific bucket** `cityguide-photos` → create. Copy the **Access Key ID** and **Secret Access Key** now (the secret is shown once). The **Account ID** is on the R2 overview page.
+> 4. In `.env.smarter` set: `Images__Storage=r2`, `R2__AccountId`, `R2__AccessKey`, `R2__SecretKey`, `R2__Bucket=cityguide-photos`, `R2__PublicBaseUrl=https://pub-1234abcd.r2.dev` (no slash at the end).
+> 5. Deploy the API first, then the pages (the pages' security policy must allow the bucket address):
+>    `.\deploy\deploy-api.ps1 -SkipTests` then `.\deploy\deploy-frontend.ps1`.
+> 6. Test: add a property with a photo; the photo must appear in the bucket (R2 → bucket → Objects) and on the page. Delete the property in the admin: both files (`...webp` and `..._t.webp`) disappear from the bucket.
+>
+> **Timed properties:** the admin chooses the days when approving (default 14, change it at /admin/settings), and each property has "الحذف التلقائي" (on by default). Every 12 hours the server deletes ended properties and their photos for good. **Run `.\deploy\backup-database.ps1` before the first expiry**, since deletion cannot be undone. Photos per property (default 5) is also set at /admin/settings.
+
 Phase 5 of `docs/frontend-plan.md`. After this, visitors open `example.com`, which is answered by the **Cloudflare Worker**
 (the React pages). The Worker gets its data from the **.NET API at `api.example.com` on SmarterASP.NET**, and the API uses
 a **PostgreSQL database on SmarterASP.NET** too, which starts empty. Decisions 039 to 045 explain the choices.
