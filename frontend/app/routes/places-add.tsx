@@ -60,22 +60,27 @@ export default function PlacesAdd({ loaderData, actionData, matches }: Route.Com
         <FormError message={actionData?.error} />
         {editOf && <input type="hidden" name="editOf" value={editOf} />}
 
-        <PlaceFields options={options} c={c} errors={errors} />
-
-        {options.imagesEnabled && (
-          <label className="field">
-            <ImagePicker
-              name="images"
-              max={options.maxImages}
-              error={errors?.images}
-              label={
-                <>
-                  صور <span className="hint">(اختياري — لحد {options.maxImages} صور)</span>
-                </>
-              }
-            />
-          </label>
-        )}
+        <PlaceFields
+          options={options}
+          c={c}
+          errors={errors}
+          extra={
+            options.imagesEnabled ? (
+              <label className="field">
+                <ImagePicker
+                  name="images"
+                  max={options.maxImages}
+                  error={errors?.images}
+                  label={
+                    <>
+                      صور <span className="hint">(اختياري — لحد {options.maxImages} صور)</span>
+                    </>
+                  }
+                />
+              </label>
+            ) : null
+          }
+        />
 
         <p className="muted small">
           الرقم اللي بتكتبه هيظهر للناس بعد النشر. ضيف رقمك إنت أو رقم حد وافق، وصاحب أي رقم يقدر يطلب حذفه في أي وقت (
