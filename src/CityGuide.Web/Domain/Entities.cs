@@ -136,6 +136,12 @@ public class Property
     public bool IsVerified { get; set; }
     public bool IsFeatured { get; set; }
 
+    /// <summary>
+    /// True (default): when <see cref="ExpiresAt"/> passes, the listing and its photos are deleted for good.
+    /// False: it is only marked expired and stays for the admin to renew or delete.
+    /// </summary>
+    public bool AutoDelete { get; set; } = true;
+
     public ListingStatus Status { get; set; } = ListingStatus.Pending;
 
     [MaxLength(300)]

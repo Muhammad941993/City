@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Options;
 using CityGuide.Web.Data;
 using CityGuide.Web.Domain;
 using CityGuide.Web.Services;
@@ -33,7 +34,8 @@ public record AdminPropertyForm(
 
 public record AdminPropertyDetail(
     int Id, AdminPropertyForm Form, string Status, string StatusText, string? RejectionReason, string? PublishedText, string? ExpiresText,
-    bool IsPubliclyVisible, bool IsVerified, bool IsFeatured, string ClosedText, List<AdminImageRef> Images);
+    bool IsPubliclyVisible, bool IsVerified, bool IsFeatured, string ClosedText, List<AdminImageRef> Images,
+    bool AutoDelete, int DefaultDays, int MaxImages);
 
 public record SavedId(int Id);
 
@@ -196,7 +198,7 @@ public static class AdminListingsApi
             p.Status.Ar(), p.IsVerified, p.IsFeatured, p.ExpiresAt is { } e ? Fmt.Date(clock.ToLocal(e)) : "—")).ToList());
     }
 
-    private static async Task<Results<Ok<AdminPropertyDetail>, NotFound>> PropertyDetail(int id, AppDbContext db, CityClock clock, FeatureService features)
+    private static async Task<Results<Ok<AdminPropertyDetail>, NotFound>> PropertyDetail(int id, AppDbContext db, CityClock clock, FeatureService features, IOptions<SiteOptions> site)
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
@@ -210,12 +212,14 @@ public static class AdminListingsApi
             p.Status.ToString(), p.Status.Ar(), p.RejectionReason,
             p.PublishedAt is { } pub ? Fmt.Date(clock.ToLocal(pub)) : null, p.ExpiresAt is { } exp ? Fmt.Date(clock.ToLocal(exp)) : null,
             ListingRules.IsPubliclyVisible(p, clock.UtcNow), p.IsVerified, p.IsFeatured, p.Purpose.ClosedText(),
-            p.Images.OrderBy(i => i.SortOrder).Select(i => new AdminImageRef(i.Id, ImageStore.ThumbUrl(i.FileName))).ToList()));
+            p.Images.OrderBy(i => i.SortOrder).Select(i => new AdminImageRef(i.Id, ImageStore.ThumbUrl(i.FileName))).ToList(),
+            p.AutoDelete, site.Value.DefaultPropertyDays, site.Value.MaxPropertyPhotos));
     }
 
     /// <summary>Create (no id; waiting for review unless <c>publish</c>) or edit a property, with new photos added to its own.</summary>
     private static async Task<Results<Ok<SavedId>, BadRequest<FormError>, NotFound>> SaveProperty(
-        int? id, HttpContext ctx, AppDbContext db, ImageStore images, CityClock clock, FeatureService features, AdminLog log)
+        int? id, HttpContext ctx, AppDbContext db, ImageStore images, CityClock clock, FeatureService features, AdminLog log,
+        IOptions<SiteOptions> site)
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
@@ -239,13 +243,15 @@ public static class AdminListingsApi
         if (errors.Count > 0)
             return TypedResults.BadRequest(new FormError(null, errors));
 
-        var (saved, imageError) = await FormsApi.SaveImagesAsync(images, form.Files, Math.Max(0, Uploads.MaxPropertyImages - (p?.Images.Count ?? 0)));
+        var (saved, imageError) = await FormsApi.SaveImagesAsync(images, form.Files, Math.Max(0, site.Value.MaxPropertyPhotos - (p?.Images.Count ?? 0)));
         if (imageError is not null)
             return TypedResults.BadRequest(new FormError(null, new() { ["images"] = imageError }));
 
         var now = clock.UtcNow;
         var isNew = p is null;
         var publish = FormsApi.Bool(form, "publish");
+        // "days": how long the property stays published, counted from now (empty = the admin's default for a new publish, no change otherwise).
+        int? days = int.TryParse(FormsApi.Text(form, "days")?.Trim(), out var d) ? ListingRules.ClampDays(d) : null;
         if (p is null)
         {
             p = new Property { CreatedAt = now, Status = ListingStatus.Pending };
@@ -253,11 +259,15 @@ public static class AdminListingsApi
         }
         input.ApplyTo(p);
         p.UpdatedAt = now;
+        if (form.ContainsKey("autoDelete"))
+            p.AutoDelete = FormsApi.Bool(form, "autoDelete");
         var order = p.Images.Count == 0 ? 0 : p.Images.Max(i => i.SortOrder) + 1;
         foreach (var name in saved)
             p.Images.Add(new PropertyImage { FileName = name, SortOrder = order++ });
         if (publish && p.Status != ListingStatus.Published)
-            ListingRules.Approve(p, now);
+            ListingRules.Approve(p, now, days ?? site.Value.DefaultPropertyDays);
+        else if (days is { } n && p.Status == ListingStatus.Published)
+            p.ExpiresAt = now.AddDays(n); // the admin moved the end date of a live property
         await db.SaveChangesAsync();
         await log.WriteAsync(isNew ? "property.create" : "property.edit", "Property", p.Id,
             $"{(isNew ? "إضافة" : "تعديل")} «{p.Title}»" + (publish ? " مع النشر" : ""));

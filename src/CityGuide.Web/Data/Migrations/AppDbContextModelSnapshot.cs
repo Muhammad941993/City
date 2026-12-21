@@ -17,7 +17,7 @@ namespace CityGuide.Web.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -282,6 +282,9 @@ namespace CityGuide.Web.Data.Migrations
 
                     b.Property<int>("AreaId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("AutoDelete")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("Bathrooms")
                         .HasColumnType("integer");

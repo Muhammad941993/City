@@ -16,6 +16,12 @@ public class SiteOptions
 
     public string TimeZone { get; set; } = "Africa/Cairo";
 
+    /// <summary>How many photos one property may have. Editable by the admin (admin settings page).</summary>
+    public int MaxPropertyPhotos { get; set; } = 5;
+
+    /// <summary>Days a property stays published after approval when the admin gives no number. Editable by the admin.</summary>
+    public int DefaultPropertyDays { get; set; } = CityGuide.Web.Domain.ListingRules.DefaultDays;
+
     public string SiteName => $"دليل {CityName}";
 }
 

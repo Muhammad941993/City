@@ -26,7 +26,8 @@ public record LabelOption(string Key, string Label);
 
 public record AdminFeature(string Key, string Title, string Description, bool Enabled);
 
-public record AdminSettings(string CityName, int CityNameMaxLength, string WhatsApp, List<AdminFeature> Features);
+public record AdminSettings(string CityName, int CityNameMaxLength, string WhatsApp, List<AdminFeature> Features,
+    int MaxPropertyPhotos, int MaxPropertyPhotosLimit, int DefaultPropertyDays, int MinDays, int MaxDays);
 
 public record ValueBody(string? Value);
 
@@ -52,6 +53,8 @@ public static class AdminSiteApi
         secure.MapGet("/settings", Settings);
         secure.MapPost("/settings/city", SetCity);
         secure.MapPost("/settings/whatsapp", SetWhatsApp);
+        secure.MapPost("/settings/max-property-photos", SetMaxPropertyPhotos);
+        secure.MapPost("/settings/default-property-days", SetDefaultPropertyDays);
         secure.MapPost("/settings/features/{key}", SetFeature);
     }
 
@@ -129,7 +132,8 @@ public static class AdminSiteApi
 
     private static AdminSettings Settings(SiteSettingsService settings, FeatureService features) =>
         new(settings.CityName, SiteSettingsService.CityNameMaxLength, settings.WhatsApp,
-            Features.All.Select(f => new AdminFeature(f.Key, f.Title, f.Description, features.IsEnabled(f.Key))).ToList());
+            Features.All.Select(f => new AdminFeature(f.Key, f.Title, f.Description, features.IsEnabled(f.Key))).ToList(),
+            settings.MaxPropertyPhotos, SiteSettingsService.MaxPhotosLimit, settings.DefaultPropertyDays, CityGuide.Web.Domain.ListingRules.MinDays, CityGuide.Web.Domain.ListingRules.MaxDays);
 
     private static async Task<Results<Ok<ActionMessage>, BadRequest<ActionMessage>>> SetCity(ValueBody body, SiteSettingsService settings) =>
         await settings.SetCityNameAsync(body.Value) is { } error
@@ -140,6 +144,16 @@ public static class AdminSiteApi
         await settings.SetWhatsAppAsync(body.Value) is { } error
             ? TypedResults.BadRequest(new ActionMessage(error))
             : TypedResults.Ok(new ActionMessage("تم حفظ رقم الواتساب."));
+
+    private static async Task<Results<Ok<ActionMessage>, BadRequest<ActionMessage>>> SetMaxPropertyPhotos(ValueBody body, SiteSettingsService settings) =>
+        await settings.SetMaxPropertyPhotosAsync(body.Value) is { } error
+            ? TypedResults.BadRequest(new ActionMessage(error))
+            : TypedResults.Ok(new ActionMessage("تم حفظ أقصى عدد صور للعقار."));
+
+    private static async Task<Results<Ok<ActionMessage>, BadRequest<ActionMessage>>> SetDefaultPropertyDays(ValueBody body, SiteSettingsService settings) =>
+        await settings.SetDefaultPropertyDaysAsync(body.Value) is { } error
+            ? TypedResults.BadRequest(new ActionMessage(error))
+            : TypedResults.Ok(new ActionMessage("تم حفظ مدة نشر العقار."));
 
     private static async Task<Results<Ok<ActionMessage>, NotFound>> SetFeature(string key, EnabledBody body, FeatureService features)
     {

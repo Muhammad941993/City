@@ -5,15 +5,18 @@ using Microsoft.EntityFrameworkCore;
 namespace CityGuide.Web.Services;
 
 /// <summary>Admin actions that change what visitors see.</summary>
-public class Moderation(AppDbContext db, ImageStore images, CityClock clock, AdminLog log)
+public class Moderation(AppDbContext db, ImageStore images, CityClock clock, AdminLog log,
+    Microsoft.Extensions.Options.IOptions<SiteOptions>? site = null)
 {
-    public async Task<bool> ApprovePropertyAsync(int id)
+    /// <summary>Publishes or renews a property for <paramref name="days"/> days (the admin's default when null).</summary>
+    public async Task<bool> ApprovePropertyAsync(int id, int? days = null)
     {
         var p = await db.Properties.FindAsync(id);
         if (p is null) return false;
-        ListingRules.Approve(p, clock.UtcNow);
+        var n = ListingRules.ClampDays(days ?? site?.Value.DefaultPropertyDays ?? ListingRules.DefaultDays);
+        ListingRules.Approve(p, clock.UtcNow, n);
         await db.SaveChangesAsync();
-        await log.WriteAsync("property.approve", "Property", id, $"نشر / تجديد «{p.Title}»");
+        await log.WriteAsync("property.approve", "Property", id, $"نشر / تجديد «{p.Title}» لمدة {n} يوم");
         return true;
     }
 

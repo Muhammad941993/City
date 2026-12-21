@@ -6,6 +6,7 @@ using CityGuide.Web.Services;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CityGuide.Web.Api;
 
@@ -110,11 +111,11 @@ public static class FormsApi
             features.IsEnabled(Features.Images), Uploads.MaxPlaceImages);
     }
 
-    private static async Task<Results<Ok<PropertyFormOptions>, NotFound>> PropertyOptions(AppDbContext db, FeatureService features)
+    private static async Task<Results<Ok<PropertyFormOptions>, NotFound>> PropertyOptions(AppDbContext db, FeatureService features, IOptions<SiteOptions> site)
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
-        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), Uploads.MaxPropertyImages));
+        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), site.Value.MaxPropertyPhotos));
     }
 
     // ---------- add place / property ----------
@@ -158,7 +159,7 @@ public static class FormsApi
     }
 
     private static async Task<Results<NoContent, BadRequest<FormError>, NotFound>> AddProperty(
-        HttpContext ctx, AppDbContext db, ImageStore images, Turnstile captcha, FeatureService features)
+        HttpContext ctx, AppDbContext db, ImageStore images, Turnstile captcha, FeatureService features, IOptions<SiteOptions> site)
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
@@ -178,7 +179,7 @@ public static class FormsApi
         if (!await captcha.VerifyTokenAsync(Text(form, "cf-turnstile-response"), ctx.Connection.RemoteIpAddress))
             return Refuse(RobotMessage);
 
-        var (saved, imageError) = await SaveImagesAsync(images, form.Files, Uploads.MaxPropertyImages);
+        var (saved, imageError) = await SaveImagesAsync(images, form.Files, site.Value.MaxPropertyPhotos);
         if (imageError is not null)
             return TypedResults.BadRequest(new FormError(null, new() { ["images"] = imageError }));
 

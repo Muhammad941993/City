@@ -48,6 +48,9 @@ public record AdminQueue(
 /// <summary>Why a listing is refused or turned down (optional text for the advertiser's record).</summary>
 public record ReasonBody(string? Reason);
 
+/// <summary>Optional body of approve/renew: how many days the property stays published (the admin's default when missing).</summary>
+public record DaysBody(int? Days);
+
 /// <summary>
 /// The admin area as JSON endpoints under <c>/api/v1/admin</c> (decision 036). Login is the same as the Razor pages (Identity,
 /// password + authenticator code, lockout): the admin cookie is set by these endpoints, the Worker relays it to the browser and
@@ -197,8 +200,8 @@ public static class AdminApi
 
     // ---------- review actions (same services as the Razor queue) ----------
 
-    private static async Task<Results<NoContent, NotFound>> ApproveProperty(int id, Moderation moderation) =>
-        await moderation.ApprovePropertyAsync(id) ? TypedResults.NoContent() : TypedResults.NotFound();
+    private static async Task<Results<NoContent, NotFound>> ApproveProperty(int id, DaysBody? body, Moderation moderation) =>
+        await moderation.ApprovePropertyAsync(id, body?.Days) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     private static async Task<Results<NoContent, NotFound>> RejectProperty(int id, ReasonBody? body, Moderation moderation) =>
         await moderation.RejectPropertyAsync(id, body?.Reason) ? TypedResults.NoContent() : TypedResults.NotFound();

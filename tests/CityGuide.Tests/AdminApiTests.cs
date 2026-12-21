@@ -319,4 +319,48 @@ public class AdminApiTests
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync($"/api/v1/admin/properties/{draft}/delete", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/api/v1/admin/properties/{draft}")).StatusCode);
     }
+
+    [Fact]
+    public async Task Approving_uses_the_days_given_or_the_default_and_the_auto_delete_flag_is_saved()
+    {
+        await using var f = Create();
+        await SeedAsync(f);
+        var c = await SignedIn(f);
+
+        // Publishing from the form: 14 days by default, any number the admin types, and AutoDelete is on unless switched off.
+        var a = (await Json(await c.PostAsync("/api/v1/admin/properties", PropertyForm(f, m => m.Add(new StringContent("true"), "publish"))))).GetProperty("id").GetInt32();
+        var b = (await Json(await c.PostAsync("/api/v1/admin/properties", PropertyForm(f, m =>
+        {
+            m.Add(new StringContent("true"), "publish");
+            m.Add(new StringContent("3"), "days");
+            m.Add(new StringContent("false"), "autoDelete");
+        })))).GetProperty("id").GetInt32();
+
+        using var scope = f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var pa = db.Properties.AsNoTracking().First(p => p.Id == a);
+        var pb = db.Properties.AsNoTracking().First(p => p.Id == b);
+        Assert.InRange((pa.ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 13.9, 14.0);
+        Assert.InRange((pb.ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 2.9, 3.0);
+        Assert.True(pa.AutoDelete);
+        Assert.False(pb.AutoDelete);
+
+        var detail = await Json(await c.GetAsync($"/api/v1/admin/properties/{b}"));
+        Assert.False(detail.GetProperty("autoDelete").GetBoolean());
+        Assert.Equal(14, detail.GetProperty("defaultDays").GetInt32());
+        Assert.Equal(5, detail.GetProperty("maxImages").GetInt32());
+
+        // Renew with a number of days, and without a body (the default).
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync($"/api/v1/admin/properties/{a}/renew", new { days = 28 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync($"/api/v1/admin/properties/{b}/approve", null)).StatusCode);
+        using var scope2 = f.Services.CreateScope();
+        var db2 = scope2.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.InRange((db2.Properties.AsNoTracking().First(p => p.Id == a).ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 27.9, 28.0);
+        Assert.InRange((db2.Properties.AsNoTracking().First(p => p.Id == b).ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 13.9, 14.0);
+
+        // Editing a live property with a new number of days moves its end date.
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsync($"/api/v1/admin/properties/{a}", PropertyForm(f, m => m.Add(new StringContent("2"), "days")))).StatusCode);
+        using var scope3 = f.Services.CreateScope();
+        Assert.InRange((scope3.ServiceProvider.GetRequiredService<AppDbContext>().Properties.AsNoTracking().First(p => p.Id == a).ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 1.9, 2.0);
+    }
 }

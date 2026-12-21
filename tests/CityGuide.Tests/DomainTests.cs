@@ -8,15 +8,36 @@ public class ListingRulesTests
     private static readonly DateTime Now = new(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Approve_publishes_for_30_days()
+    public void Approve_publishes_for_14_days_by_default()
     {
         var p = new Property { Status = ListingStatus.Pending, RejectionReason = "old" };
         ListingRules.Approve(p, Now);
         Assert.Equal(ListingStatus.Published, p.Status);
-        Assert.Equal(Now.AddDays(30), p.ExpiresAt);
+        Assert.Equal(Now.AddDays(14), p.ExpiresAt);
         Assert.Null(p.RejectionReason);
         Assert.True(ListingRules.IsPubliclyVisible(p, Now));
-        Assert.False(ListingRules.IsPubliclyVisible(p, Now.AddDays(30)));
+        Assert.False(ListingRules.IsPubliclyVisible(p, Now.AddDays(14)));
+    }
+
+    [Theory]
+    [InlineData(7, 7)]
+    [InlineData(28, 28)]
+    [InlineData(0, 1)]       // too small: the shortest is one day
+    [InlineData(-5, 1)]
+    [InlineData(9999, 365)]  // too large: the longest is a year
+    public void Approve_uses_the_days_given_within_the_allowed_range(int days, int expected)
+    {
+        var p = new Property();
+        ListingRules.Approve(p, Now, days);
+        Assert.Equal(Now.AddDays(expected), p.ExpiresAt);
+        ListingRules.Renew(p, Now.AddDays(1), days);
+        Assert.Equal(Now.AddDays(1 + expected), p.ExpiresAt);
+    }
+
+    [Fact]
+    public void A_new_property_deletes_itself_by_default()
+    {
+        Assert.True(new Property().AutoDelete);
     }
 
     [Theory]
@@ -41,9 +62,9 @@ public class ListingRulesTests
     {
         var p = new Property();
         ListingRules.Approve(p, Now);
-        Assert.False(ListingRules.NeedsReminder(p, Now.AddDays(26)));
-        Assert.True(ListingRules.NeedsReminder(p, Now.AddDays(27.5)));
-        Assert.False(ListingRules.NeedsReminder(p, Now.AddDays(31)));
+        Assert.False(ListingRules.NeedsReminder(p, Now.AddDays(10)));
+        Assert.True(ListingRules.NeedsReminder(p, Now.AddDays(11.5)));
+        Assert.False(ListingRules.NeedsReminder(p, Now.AddDays(15)));
     }
 
     [Fact]

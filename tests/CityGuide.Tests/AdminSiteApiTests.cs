@@ -157,4 +157,32 @@ public class AdminSiteApiTests
         // The public site info follows at once.
         Assert.Equal("الإسماعيلية", (await Json(await c.GetAsync("/api/v1/site"))).GetProperty("cityName").GetString());
     }
+
+    [Fact]
+    public async Task The_photo_limit_and_default_days_are_admin_settings_with_limits()
+    {
+        await using var f = Create();
+        var c = await SignedIn(f);
+
+        var s = await Json(await c.GetAsync("/api/v1/admin/settings"));
+        Assert.Equal(5, s.GetProperty("maxPropertyPhotos").GetInt32());
+        Assert.Equal(14, s.GetProperty("defaultPropertyDays").GetInt32());
+
+        foreach (var bad in new[] { "0", "11", "x", "" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/v1/admin/settings/max-property-photos", new { value = bad })).StatusCode);
+        foreach (var bad in new[] { "0", "366", "x" })
+            Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/v1/admin/settings/default-property-days", new { value = bad })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/api/v1/admin/settings/max-property-photos", new { value = "8" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/api/v1/admin/settings/default-property-days", new { value = "21" })).StatusCode);
+
+        s = await Json(await c.GetAsync("/api/v1/admin/settings"));
+        Assert.Equal(8, s.GetProperty("maxPropertyPhotos").GetInt32());
+        Assert.Equal(21, s.GetProperty("defaultPropertyDays").GetInt32());
+
+        // The public add-property form asks for the new limit.
+        await c.PostAsJsonAsync("/api/v1/admin/settings/features/properties", new { enabled = true });
+        var options = await Json(await c.GetAsync("/api/v1/forms/property"));
+        Assert.Equal(8, options.GetProperty("maxImages").GetInt32());
+    }
 }
