@@ -11,6 +11,8 @@ import { loadEnv } from "vite";
 const mode = process.argv.includes("--mode") ? process.argv[process.argv.indexOf("--mode") + 1] : "production";
 const api = (process.env.VITE_API_BASE_URL ?? loadEnv(mode, process.cwd(), "VITE_").VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 const apiOrigin = api ? new URL(api).origin : "";
+// Photos kept in Cloudflare R2 load from the bucket's public address (PHOTOS_URL, set by deploy-frontend.ps1).
+const photosOrigin = process.env.PHOTOS_URL ? new URL(process.env.PHOTOS_URL).origin : "";
 
 const indexPath = `${OUT}/index.html`;
 if (!existsSync(indexPath)) {
@@ -29,8 +31,8 @@ const csp = [
   `script-src 'self' ${hashes.join(" ")} https://challenges.cloudflare.com`.replace(/ +/g, " "),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  // Photos come from the API; blob: images are the previews of picked files in the add forms.
-  `img-src 'self' data: blob:${apiOrigin ? ` ${apiOrigin}` : ""}`,
+  // Photos come from the API (disk) or the R2 bucket; blob: images are the previews of picked files in the add forms.
+  `img-src 'self' data: blob:${apiOrigin ? ` ${apiOrigin}` : ""}${photosOrigin ? ` ${photosOrigin}` : ""}`,
   `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} https://challenges.cloudflare.com`,
   "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",

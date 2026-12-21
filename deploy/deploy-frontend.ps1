@@ -37,6 +37,7 @@ foreach ($name in 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID') {
     if ($values[$name]) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $values[$name]) }
 }
 $savedApi = [Environment]::GetEnvironmentVariable('VITE_API_BASE_URL')
+$savedPhotos = [Environment]::GetEnvironmentVariable('PHOTOS_URL')
 
 Push-Location $frontend
 try {
@@ -54,6 +55,10 @@ try {
 
     Write-Step "Building (the API address $apiUrl is baked into the files)"
     [Environment]::SetEnvironmentVariable('VITE_API_BASE_URL', $apiUrl)
+    # Photos in R2 load from the bucket's public address: the page's CSP must allow it (scripts/build-static.mjs).
+    if ((($values['Images__Storage'] -as [string]).Trim().ToLowerInvariant() -eq 'r2') -and $values['R2__PublicBaseUrl']) {
+        [Environment]::SetEnvironmentVariable('PHOTOS_URL', $values['R2__PublicBaseUrl'].TrimEnd('/'))
+    }
     Invoke-Checked 'build' { npm run build --silent }
     Write-Ok 'build ready: frontend\build\client'
 
@@ -73,5 +78,6 @@ try {
 } finally {
     Pop-Location
     [Environment]::SetEnvironmentVariable('VITE_API_BASE_URL', $savedApi)
+    [Environment]::SetEnvironmentVariable('PHOTOS_URL', $savedPhotos)
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
 }

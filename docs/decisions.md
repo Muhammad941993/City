@@ -606,3 +606,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Delete is synchronous (R2 delete waits for the network); fine for admin actions and a background job.
 - **Revisit if:** A third storage is needed or deletes become slow.
 - **Learn more:** `Services/ImageStore.cs`, `tests/CityGuide.Tests/ImageStoreTests.cs`.
+
+## 051 – Photos are stored in Cloudflare R2 and served from the bucket's public address
+- **Date:** 2026-12-21
+- **Status:** Asked user
+- **Context:** The API's disk on SmarterASP.NET is small and every photo downloads through the API's bandwidth. The owner already uses Cloudflare and asked for R2 (10 GB free per account, free downloads).
+- **Options considered:** A – R2 with the free public `r2.dev` address / B – R2, with the API streaming each photo / C – stay on the SmarterASP.NET disk.
+- **Decision:** A, chosen by `Images:Storage=r2` plus five `R2__` settings (account id, access key, secret, bucket, public address). `R2ImageFiles` uses the S3-compatible API (AWS SDK). The page's Content-Security-Policy lists the bucket address in `img-src` (built from `R2__PublicBaseUrl` by `deploy-frontend.ps1`). Starting the API with r2 and a missing setting stops with a message naming it. Disk stays the default for local work and tests.
+- **Why:** Cloudflare serves the photos (fast, no load on the API), downloads cost nothing, and the free 10 GB holds many thousands of compressed photos.
+- **Trade-offs:** The `r2.dev` address is meant for light use and Cloudflare may rate-limit it; for a busy site, put the bucket on a domain of your own (change `R2__PublicBaseUrl` and redeploy). The access key lives in `.env.smarter` and the server's `web.config`. A card must be on file at Cloudflare to enable R2. Only the request shape is tested without a network, so the first live upload is the real check.
+- **Revisit if:** Traffic grows past what `r2.dev` allows, or photos should be private.
+- **Learn more:** `deploy/env.smarter.example`, `Services/R2ImageFiles.cs`; decision 050.

@@ -128,7 +128,20 @@ builder.Services.AddOpenApi();
 var rateLimits = builder.Configuration.GetSection("RateLimits").Get<RateLimitOptions>() ?? new RateLimitOptions();
 builder.Services.AddRateLimiter(o => RateLimits.Configure(o, rateLimits));
 builder.Services.AddSingleton<SiteSettingsService>();
-builder.Services.AddSingleton<IImageFiles, DiskImageFiles>();
+// Where photos are kept: the disk (default) or Cloudflare R2 (decision 051).
+builder.Services.Configure<R2Options>(builder.Configuration.GetSection("R2"));
+if (string.Equals(builder.Configuration["Images:Storage"], "r2", StringComparison.OrdinalIgnoreCase))
+{
+    var r2 = builder.Configuration.GetSection("R2").Get<R2Options>() ?? new R2Options();
+    if (R2Options.Problem(r2) is { } r2Problem)
+        throw new InvalidOperationException(r2Problem);
+    builder.Services.AddSingleton<IImageFiles, R2ImageFiles>();
+    ImageStore.UrlPrefix = r2.PublicBaseUrl.TrimEnd('/');
+}
+else
+{
+    builder.Services.AddSingleton<IImageFiles, DiskImageFiles>();
+}
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<Moderation>();
 builder.Services.AddScoped<PlaceImport>();
