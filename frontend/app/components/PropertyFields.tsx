@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { FieldError } from "./FormParts";
 import { PROPERTY_TYPES } from "~/lib/properties";
 import type { AreaItem } from "~/lib/types";
@@ -44,7 +45,10 @@ export function PropertyDetailsFields({
   onType,
   kind,
   onKind,
+  extra,
 }: {
+  /** Anything else for the collapsible "more details" part (the public form puts the photo picker here). */
+  extra?: React.ReactNode;
   areas: AreaItem[];
   d?: PropertyDefaults | null;
   errors: Errors;
@@ -55,6 +59,13 @@ export function PropertyDetailsFields({
 }) {
   const home = type === "" || type === "Apartment" || type === "House";
   const wanted = kind === "Wanted";
+  // The optional details stay folded away on a new listing; they open by themselves when editing one, or when the API
+  // refuses something inside them.
+  const more = useRef<HTMLDetailsElement>(null);
+  const problemInside = ["rooms", "bathrooms", "floor", "finishing", "description", "mapUrl", "images"].some((k) => errors?.[k]);
+  useEffect(() => {
+    if (problemInside && more.current) more.current.open = true;
+  }, [problemInside]);
   return (
     <>
       <fieldset className="choices">
@@ -118,39 +129,52 @@ export function PropertyDetailsFields({
           <FieldError errors={errors} name="size" />
         </label>
       </div>
-      <div className="grid-2" hidden={!home}>
-        <label className="field">
-          {wanted ? "عدد الغرف المطلوب" : "عدد الغرف"}
-          <input className="input" name="rooms" type="number" min={0} max={50} inputMode="numeric" disabled={!home} defaultValue={d?.rooms ?? ""} />
-        </label>
-        <label className="field">
-          عدد الحمامات
-          <input className="input" name="bathrooms" type="number" min={0} max={20} inputMode="numeric" disabled={!home} defaultValue={d?.bathrooms ?? ""} />
-        </label>
-      </div>
-      <div className="grid-2" hidden={type === "Land"}>
-        <label className="field">
-          الدور
-          <input className="input" name="floor" type="number" min={-2} max={100} inputMode="numeric" disabled={type === "Land"} defaultValue={d?.floor ?? ""} />
-          <span className="hint">(0 = أرضي)</span>
-        </label>
-        <label className="field">
-          التشطيب
-          <select className="input" name="finishing" defaultValue={d?.finishing ?? ""} disabled={type === "Land"}>
-            <option value="">—</option>
-            {FINISHING.map(([v, ar]) => (
-              <option key={v} value={v}>
-                {ar}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label className="field">
-        {wanted ? "اكتب طلبك" : "وصف العقار"}{" "}
-        <span className="hint">{wanted ? "(المواصفات اللي بتدوّر عليها، القرب من المدارس والمواصلات…)" : "(الدور، التشطيب، القرب من المدارس والمواصلات…)"}</span>
-        <textarea className="input" name="description" maxLength={2000} defaultValue={d?.description ?? ""} />
-      </label>
+      <details className="more-details" ref={more} open={Boolean(d)}>
+        <summary>تفاصيل إضافية (اختياري)</summary>
+        <div className="stack" style={{ marginTop: 12 }}>
+          <div className="grid-2" hidden={!home}>
+            <label className="field">
+              {wanted ? "عدد الغرف المطلوب" : "عدد الغرف"}
+              <input className="input" name="rooms" type="number" min={0} max={50} inputMode="numeric" disabled={!home} defaultValue={d?.rooms ?? ""} />
+            </label>
+            <label className="field">
+              عدد الحمامات
+              <input className="input" name="bathrooms" type="number" min={0} max={20} inputMode="numeric" disabled={!home} defaultValue={d?.bathrooms ?? ""} />
+            </label>
+          </div>
+          <div className="grid-2" hidden={type === "Land"}>
+            <label className="field">
+              الدور
+              <input className="input" name="floor" type="number" min={-2} max={100} inputMode="numeric" disabled={type === "Land"} defaultValue={d?.floor ?? ""} />
+              <span className="hint">(0 = أرضي)</span>
+            </label>
+            <label className="field">
+              التشطيب
+              <select className="input" name="finishing" defaultValue={d?.finishing ?? ""} disabled={type === "Land"}>
+                <option value="">—</option>
+                {FINISHING.map(([v, ar]) => (
+                  <option key={v} value={v}>
+                    {ar}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="field">
+            {wanted ? "اكتب طلبك" : "وصف العقار"}{" "}
+            <span className="hint">{wanted ? "(المواصفات اللي بتدوّر عليها، القرب من المدارس والمواصلات…)" : "(الدور، التشطيب، القرب من المدارس والمواصلات…)"}</span>
+            <textarea className="input" name="description" maxLength={2000} defaultValue={d?.description ?? ""} />
+          </label>
+          {!wanted && (
+            <label className="field">
+              لينك الخريطة <span className="hint">(اختياري — من جوجل ماب)</span>
+              <input className="input ltr" name="mapUrl" type="url" placeholder="https://maps.app.goo.gl/…" maxLength={500} defaultValue={d?.mapUrl ?? ""} />
+              <FieldError errors={errors} name="mapUrl" />
+            </label>
+          )}
+          {extra}
+        </div>
+      </details>
     </>
   );
 }
@@ -172,7 +196,7 @@ export function PropertyContactFields({ d, errors, kind = "Offer" }: { d?: Prope
       <fieldset className="choices">
         <legend>إنت مين؟</legend>
         <label className="choice">
-          <input type="radio" name="advertiserType" value="Owner" required defaultChecked={d?.advertiserType === "Owner"} />
+          <input type="radio" name="advertiserType" value="Owner" required defaultChecked={(d?.advertiserType ?? "Owner") === "Owner"} />
           <span>{kind === "Wanted" ? "أنا اللي محتاج" : "مالك العقار"}</span>
         </label>
         <label className="choice">
@@ -181,13 +205,7 @@ export function PropertyContactFields({ d, errors, kind = "Offer" }: { d?: Prope
         </label>
       </fieldset>
       <FieldError errors={errors} name="advertiserType" />
-      {kind !== "Wanted" && (
-        <label className="field">
-          لينك الخريطة <span className="hint">(اختياري — من جوجل ماب)</span>
-          <input className="input ltr" name="mapUrl" type="url" placeholder="https://maps.app.goo.gl/…" maxLength={500} defaultValue={d?.mapUrl ?? ""} />
-          <FieldError errors={errors} name="mapUrl" />
-        </label>
-      )}
+
     </>
   );
 }

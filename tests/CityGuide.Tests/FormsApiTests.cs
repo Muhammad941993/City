@@ -285,7 +285,7 @@ public class FormsApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Someone_looking_for_a_property_needs_no_photo_but_an_offer_still_does()
+    public async Task A_photo_is_optional_for_offers_and_for_wanted_listings()
     {
         await using var f = Create();
         await EnablePropertiesAsync(f);
@@ -297,28 +297,24 @@ public class FormsApiTests : IDisposable
 
         var offerWithoutPhoto = PropertyForm(f, withImage: false);
         offerWithoutPhoto.Add(new StringContent("Offer"), "kind");
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync("/api/v1/properties", offerWithoutPhoto)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/v1/properties", offerWithoutPhoto)).StatusCode);
 
-        // A form that sends no kind at all (an old page) is an offer, so it still needs a photo.
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync("/api/v1/properties", PropertyForm(f, withImage: false))).StatusCode);
+        // A form that sends no kind at all (an old page) is an offer, and may skip the photo too.
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/v1/properties", PropertyForm(f, withImage: false))).StatusCode);
 
         using var scope = f.Services.CreateScope();
-        var saved = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Properties.Include(p => p.Images).SingleAsync();
-        Assert.Equal(ListingKind.Wanted, saved.Kind);
-        Assert.Equal(ListingStatus.Pending, saved.Status);
-        Assert.Empty(saved.Images);
+        var saved = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Properties.Include(p => p.Images).OrderBy(p => p.Id).ToListAsync();
+        Assert.Equal(3, saved.Count);
+        Assert.Equal(new[] { ListingKind.Wanted, ListingKind.Offer, ListingKind.Offer }, saved.Select(p => p.Kind));
+        Assert.All(saved, p => { Assert.Equal(ListingStatus.Pending, p.Status); Assert.Empty(p.Images); });
     }
 
     [Fact]
-    public async Task A_property_without_a_photo_or_with_a_bad_phone_is_refused_and_nothing_is_saved()
+    public async Task A_property_with_a_bad_phone_is_refused_and_nothing_is_saved()
     {
         await using var f = Create();
         await EnablePropertiesAsync(f);
         var c = Client(f);
-
-        var noPhoto = await c.PostAsync("/api/v1/properties", PropertyForm(f, withImage: false));
-        Assert.Equal(HttpStatusCode.BadRequest, noPhoto.StatusCode);
-        Assert.True((await Body(noPhoto)).GetProperty("fields").TryGetProperty("images", out _));
 
         var badPhone = await c.PostAsync("/api/v1/properties", PropertyForm(f, phone: "0123"));
         Assert.Equal(HttpStatusCode.BadRequest, badPhone.StatusCode);

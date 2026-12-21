@@ -172,9 +172,7 @@ public static class FormsApi
         var errors = Validate(input);
         if (input.AreaId is { } a && !await db.Areas.AnyAsync(x => x.Id == a))
             errors["areaId"] = "اختار المنطقة";
-        // An offer needs a photo; someone looking for a property (Wanted) has nothing to show.
-        if (input.Kind != ListingKind.Wanted && !form.Files.Any(f => f.Length > 0))
-            errors["images"] = "ضيف صورة واحدة على الأقل.";
+        // Photos are optional for every listing (offers and wanted): the form only needs type, price, size, area and contact.
         if (errors.Count > 0)
             return TypedResults.BadRequest(new FormError(null, errors));
         if (!await captcha.VerifyTokenAsync(Text(form, "cf-turnstile-response"), ctx.Connection.RemoteIpAddress))

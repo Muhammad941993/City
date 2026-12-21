@@ -1,4 +1,5 @@
-// /properties/add — add a listing in three steps: details, photos, contact (port of Properties/Add.cshtml).
+// /properties/add — add a listing in two steps: what it is (offer or wanted, type, area, price, size; rooms, description and
+// photos are optional and folded away), then the contact. Nothing is sent until the required fields are right.
 // All steps are in one form, so everything is sent together; the steps only show one part at a time.
 import { useRef, useState } from "react";
 import { Form, Link, useNavigation } from "react-router";
@@ -32,8 +33,8 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 /** Which step each field belongs to, to jump to the first step with a problem after the API refuses the form. */
-const STEP_OF: Record<string, number> = { images: 1, advertiserName: 2, advertiserPhone: 2, advertiserType: 2, mapUrl: 2 };
-const STEPS = 3;
+const STEP_OF: Record<string, number> = { advertiserName: 1, advertiserPhone: 1, advertiserType: 1 };
+const STEPS = 2;
 
 export default function PropertiesAdd({ loaderData: options, actionData, matches }: Route.ComponentProps) {
   const site = matches[0].loaderData.site;
@@ -57,7 +58,7 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
 
   /**
    * The first problem on one step, or null: the browser's own checks (required, number ranges) plus what it cannot see by
-   * itself: a photo for an offer (a wanted listing may skip photos), a real name, and a valid mobile number (11 digits, the same rule as the API).
+   * itself: a real name and a valid mobile number (11 digits, the same rule as the API). Photos are optional.
    * Returns where the problem is and the message; `field` is set when the browser can show its own bubble on it.
    */
   type Problem = { field?: HTMLInputElement; messages: Record<string, string> };
@@ -81,13 +82,13 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
         return { field: el, messages };
       }
     }
-    const photos = root.querySelector<HTMLInputElement>('input[type="file"]');
-    if (photos && kind !== "Wanted" && (photos.files?.length ?? 0) === 0) messages.images = "ضيف صورة واحدة على الأقل.";
     return Object.keys(messages).length > 0 ? { field: first, messages } : null;
   }
 
   /** Shows a problem: the message under its field and the browser's bubble when it has one. */
   function show(p: Problem) {
+    // A field inside the folded "more details" must be on screen before the browser can point at it.
+    p.field?.closest("details")?.setAttribute("open", "");
     setLocal(p.messages);
     if (Object.keys(p.messages).length === 0) p.field?.reportValidity();
     else p.field?.focus();
@@ -138,26 +139,25 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
         <FormError message={actionData?.error} />
 
         <section className="step stack" data-step="0" aria-label="بيانات العقار" hidden={step !== 0}>
-          <PropertyDetailsFields areas={options.areas} errors={errors} type={type} onType={setType} kind={kind} onKind={setKind} />
-        </section>
-
-        <section className="step stack" data-step="1" aria-label="الصور" hidden={step !== 1}>
-          <h2>صور العقار</h2>
-          <p className="muted small">
-            {kind === "Wanted"
-              ? `الصور اختيارية: لو عندك صورة تشبه اللي بتدوّر عليه ضيفها (لحد ${options.maxImages} صور).`
-              : `من 1 لـ ${options.maxImages} صور. الصور الواضحة بتجيب اتصالات أكتر.`}
-          </p>
-          <ImagePicker
-            name="images"
-            max={options.maxImages}
-            required={kind !== "Wanted"}
-            error={errors?.images}
-            label={<span className="btn btn-block">{kind === "Wanted" ? "اختار صور (اختياري)" : "اختار صور العقار"}</span>}
+          <PropertyDetailsFields
+            areas={options.areas}
+            errors={errors}
+            type={type}
+            onType={setType}
+            kind={kind}
+            onKind={setKind}
+            extra={
+              <label className="field">
+                <span>
+                  صور <span className="hint">(اختياري، لحد {options.maxImages} صور — الصور الواضحة بتجيب اتصالات أكتر)</span>
+                </span>
+                <ImagePicker name="images" max={options.maxImages} error={errors?.images} label={<span className="btn btn-block">إضافة صور</span>} />
+              </label>
+            }
           />
         </section>
 
-        <section className="step stack" data-step="2" aria-label="بيانات التواصل" hidden={step !== 2}>
+        <section className="step stack" data-step="1" aria-label="بيانات التواصل" hidden={step !== 1}>
           <PropertyContactFields errors={errors} kind={kind} />
           <div className="notice">رقمك مش هيظهر للناس غير بعد ما نراجع {kind === "Wanted" ? "طلبك" : "إعلانك"}.</div>
           <Turnstile siteKey={site.turnstileSiteKey} resetOn={actionData} />

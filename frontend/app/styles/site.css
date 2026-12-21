@@ -349,3 +349,10 @@ select.search-cat:focus { border-color: var(--primary); }
 
 /* One height for every single-line field (a select used to be 1px taller than an input), so rows of fields line up exactly. */
 input.input, select.input { height: 52px; line-height: 1.5; }
+
+/* "More details (optional)": the rarely needed fields stay folded away so the form shows only what is required. */
+.more-details { border: 2px dashed var(--line, #d5d9de); border-radius: 14px; padding: 4px 14px 14px; }
+.more-details > summary { cursor: pointer; font-weight: 600; padding: 10px 0; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.more-details > summary::-webkit-details-marker { display: none; }
+.more-details > summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--primary); }
+.more-details[open] > summary::after { content: "−"; }
