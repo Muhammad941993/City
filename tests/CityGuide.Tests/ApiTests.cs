@@ -382,6 +382,64 @@ public class ApiTests
         Assert.True(paths.TryGetProperty("/api/v1/directory/{slug}", out _));
     }
 
+    // ---------- wanted listings ----------
+
+    [Fact]
+    public async Task Wanted_listings_stay_out_of_the_default_views_and_show_with_kind_Wanted()
+    {
+        await using var f = Create();
+        int offerId, wantedId, wantedRentId;
+        using (var scope = f.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<FeatureService>().SetAsync(Features.Properties, true);
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var area = db.Areas.First().Id;
+            var now = DateTime.UtcNow;
+            Property Make(ListingKind kind, ListingPurpose purpose, decimal price)
+            {
+                var p = new Property
+                {
+                    Kind = kind, Purpose = purpose, Type = PropertyType.Apartment, Price = price, Size = 100, AreaId = area,
+                    AdvertiserName = "x", AdvertiserPhone = "01012345678", AdvertiserType = AdvertiserType.Owner, CreatedAt = now, UpdatedAt = now,
+                };
+                ListingRules.Approve(p, now);
+                db.Properties.Add(p);
+                return p;
+            }
+            var offer = Make(ListingKind.Offer, ListingPurpose.Sale, 900_000);
+            var wanted = Make(ListingKind.Wanted, ListingPurpose.Sale, 800_000);
+            var wantedRent = Make(ListingKind.Wanted, ListingPurpose.Rent, 5_000);
+            await db.SaveChangesAsync();
+            (offerId, wantedId, wantedRentId) = (offer.Id, wanted.Id, wantedRent.Id);
+        }
+        var c = Client(f);
+
+        // Default list, home page and global search: offers only.
+        var list = await JsonAsync(c, "/api/v1/properties");
+        Assert.Equal(new[] { offerId }, list.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()));
+        Assert.Equal(new[] { offerId }, (await JsonAsync(c, "/api/v1/home")).GetProperty("latestProperties").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()));
+
+        // The filter: wanted to buy and wanted to rent, with their own wording.
+        var wantedBuy = (await JsonAsync(c, "/api/v1/properties?kind=Wanted")).GetProperty("items");
+        var card = Assert.Single(wantedBuy.EnumerateArray());
+        Assert.Equal(wantedId, card.GetProperty("id").GetInt32());
+        Assert.Equal("مطلوب للشراء", card.GetProperty("purposeText").GetString());
+        Assert.StartsWith("حتى ", card.GetProperty("priceText").GetString());
+        Assert.StartsWith("مطلوب", card.GetProperty("title").GetString());
+        Assert.Equal("Wanted", card.GetProperty("kind").GetString());
+        var wantedToRent = (await JsonAsync(c, "/api/v1/properties?kind=Wanted&purpose=Rent")).GetProperty("items");
+        Assert.Equal(wantedRentId, Assert.Single(wantedToRent.EnumerateArray()).GetProperty("id").GetInt32());
+
+        // A wanted listing can be opened by its address; similar listings and the sitemap never mix kinds.
+        var detail = await JsonAsync(c, $"/api/v1/properties/{wantedId}");
+        Assert.Empty(detail.GetProperty("similar").EnumerateArray());
+        Assert.Empty((await JsonAsync(c, $"/api/v1/properties/{offerId}")).GetProperty("similar").EnumerateArray());
+        var sitemap = await c.GetStringAsync("/sitemap.xml");
+        Assert.Contains($"/properties/{offerId}<", sitemap);
+        Assert.DoesNotContain($"/properties/{wantedId}<", sitemap);
+        Assert.DoesNotContain($"/properties/{wantedRentId}<", sitemap);
+    }
+
     private sealed class FakeEnv : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = "Production";

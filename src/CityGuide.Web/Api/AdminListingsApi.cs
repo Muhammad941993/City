@@ -30,7 +30,7 @@ public record AdminPropertyRow(
 /// <summary>All fields of a property; enums are sent by name ("Sale", "Apartment", "Owner", "Full").</summary>
 public record AdminPropertyForm(
     string Purpose, string Type, decimal Price, int Size, int AreaId, int? Rooms, int? Bathrooms, int? Floor, string? Finishing,
-    string? Description, string? MapUrl, string AdvertiserName, string AdvertiserPhone, string AdvertiserType);
+    string? Description, string? MapUrl, string AdvertiserName, string AdvertiserPhone, string AdvertiserType, string Kind);
 
 public record AdminPropertyDetail(
     int Id, AdminPropertyForm Form, string Status, string StatusText, string? RejectionReason, string? PublishedText, string? ExpiresText,
@@ -208,7 +208,7 @@ public static class AdminListingsApi
         return TypedResults.Ok(new AdminPropertyDetail(
             p.Id,
             new AdminPropertyForm(p.Purpose.ToString(), p.Type.ToString(), p.Price, p.Size, p.AreaId, p.Rooms, p.Bathrooms, p.Floor,
-                p.Finishing?.ToString(), p.Description, p.MapUrl, p.AdvertiserName, p.AdvertiserPhone, p.AdvertiserType.ToString()),
+                p.Finishing?.ToString(), p.Description, p.MapUrl, p.AdvertiserName, p.AdvertiserPhone, p.AdvertiserType.ToString(), p.Kind.ToString()),
             p.Status.ToString(), p.Status.Ar(), p.RejectionReason,
             p.PublishedAt is { } pub ? Fmt.Date(clock.ToLocal(pub)) : null, p.ExpiresAt is { } exp ? Fmt.Date(clock.ToLocal(exp)) : null,
             ListingRules.IsPubliclyVisible(p, clock.UtcNow), p.IsVerified, p.IsFeatured, p.Purpose.ClosedText(p.Kind),

@@ -296,7 +296,7 @@ app.MapGet("/sitemap.xml", async (AppDbContext db, HttpContext ctx, IOptions<Sit
                  .Select(p => new { p.Id, p.UpdatedAt }).ToListAsync())
         Add($"/places/{p.Id}", p.UpdatedAt);
     if (propertiesOn)
-    foreach (var p in await db.Properties.WherePubliclyVisible(now).Select(p => new { p.Id, p.UpdatedAt }).ToListAsync())
+    foreach (var p in await db.Properties.WherePubliclyVisible(now).Where(p => p.Kind == ListingKind.Offer).Select(p => new { p.Id, p.UpdatedAt }).ToListAsync())
         Add($"/properties/{p.Id}", p.UpdatedAt);
 
     sb.Append("</urlset>");

@@ -112,7 +112,7 @@ public static class PublicApi
 
     /// <summary>Property listings with the same filters as /properties (20 per page; purpose defaults to sale).</summary>
     private static async Task<Results<Ok<Paged<PropertyCard>>, NotFound>> Properties(
-        ListingPurpose? purpose, PropertyType? type, int? area, decimal? minPrice, decimal? maxPrice, int? minSize, int? maxSize,
+        ListingPurpose? purpose, ListingKind? kind, PropertyType? type, int? area, decimal? minPrice, decimal? maxPrice, int? minSize, int? maxSize,
         AdvertiserType? advertiser, PropertySort? sort, int? p,
         AppDbContext db, CityClock clock, FeatureService features, ApiMapper map)
     {
@@ -122,6 +122,7 @@ public static class PublicApi
         const int pageSize = 20; // same as the Razor list
         var filter = new PropertyFilter
         {
+            Kind = kind ?? ListingKind.Offer,
             Purpose = purpose ?? ListingPurpose.Sale,
             Type = type,
             AreaId = area,

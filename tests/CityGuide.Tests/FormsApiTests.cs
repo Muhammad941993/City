@@ -244,6 +244,31 @@ public class FormsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Someone_looking_for_a_property_needs_no_photo_but_an_offer_still_does()
+    {
+        await using var f = Create();
+        await EnablePropertiesAsync(f);
+        var c = Client(f);
+
+        var wanted = PropertyForm(f, withImage: false);
+        wanted.Add(new StringContent("Wanted"), "kind");
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/v1/properties", wanted)).StatusCode);
+
+        var offerWithoutPhoto = PropertyForm(f, withImage: false);
+        offerWithoutPhoto.Add(new StringContent("Offer"), "kind");
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync("/api/v1/properties", offerWithoutPhoto)).StatusCode);
+
+        // A form that sends no kind at all (an old page) is an offer, so it still needs a photo.
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsync("/api/v1/properties", PropertyForm(f, withImage: false))).StatusCode);
+
+        using var scope = f.Services.CreateScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Properties.Include(p => p.Images).SingleAsync();
+        Assert.Equal(ListingKind.Wanted, saved.Kind);
+        Assert.Equal(ListingStatus.Pending, saved.Status);
+        Assert.Empty(saved.Images);
+    }
+
+    [Fact]
     public async Task A_property_without_a_photo_or_with_a_bad_phone_is_refused_and_nothing_is_saved()
     {
         await using var f = Create();

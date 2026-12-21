@@ -38,7 +38,8 @@ public record PlaceDetail(
 public record PropertyCard(
     int Id, string Title, ListingPurpose Purpose, string PurposeText, PropertyType Type, string TypeText,
     decimal Price, string PriceText, int Size, int? Rooms, string Area, AdvertiserType Advertiser, string AdvertiserText,
-    bool IsVerified, bool IsFeatured, bool IsClosed, string? ClosedText, string? ThumbUrl, string Ago, string TelLink, string? WhatsAppLink);
+    bool IsVerified, bool IsFeatured, bool IsClosed, string? ClosedText, string? ThumbUrl, string Ago, string TelLink, string? WhatsAppLink,
+    ListingKind Kind);
 
 public record PropertyDetail(
     PropertyCard Card, int? Bathrooms, int? Floor, string? FinishingText, string? Description, string? MapUrl,
@@ -119,11 +120,14 @@ public class ApiMapper(CityClock clock, FeatureService features, Microsoft.Exten
         var closed = p.Status == ListingStatus.Closed;
         var img = p.Images.OrderBy(i => i.SortOrder).FirstOrDefault();
         return new PropertyCard(
-            p.Id, p.Title, p.Purpose, p.Purpose.Ar(), p.Type, p.Type.Ar(), p.Price, Fmt.Price(p), p.Size, p.Rooms,
+            p.Id, p.Title, p.Purpose, p.Kind.Ar(p.Purpose), p.Type, p.Type.Ar(), p.Price, Fmt.Price(p), p.Size, p.Rooms,
             p.Area?.Name ?? "", p.AdvertiserType, p.AdvertiserType.Ar(), p.IsVerified, p.IsFeatured, closed,
             closed ? p.Purpose.ClosedText(p.Kind) : null, img is null ? null : ImageStore.ThumbUrl(img.FileName),
             Fmt.Ago(p.PublishedAt ?? p.CreatedAt, clock.UtcNow), Phone.TelLink(p.AdvertiserPhone),
-            Phone.WhatsAppLink(p.AdvertiserPhone, $"السلام عليكم، بخصوص إعلان {p.Title} على {site.Value.SiteName}"));
+            Phone.WhatsAppLink(p.AdvertiserPhone, p.Kind == ListingKind.Wanted
+                ? $"السلام عليكم، شفت طلبك ({p.Title}) على {site.Value.SiteName}. عندي عقار ممكن يناسبك."
+                : $"السلام عليكم، بخصوص إعلان {p.Title} على {site.Value.SiteName}"),
+            p.Kind);
     }
 
     public PropertyDetail PropertyDetail(Property p, List<Property> similar)
@@ -132,8 +136,9 @@ public class ApiMapper(CityClock clock, FeatureService features, Microsoft.Exten
         return new PropertyDetail(
             PropertyCard(p), p.Bathrooms, p.Floor, p.Finishing?.Ar(), p.Description, p.MapUrl, p.AdvertiserName,
             Phone.Display(p.AdvertiserPhone), Phone.TelLink(p.AdvertiserPhone),
-            Phone.WhatsAppLink(p.AdvertiserPhone,
-                $"السلام عليكم، شفت إعلان {p.Title} في {p.Area?.Name} بسعر {Fmt.Price(p)} على {s.SiteName}. هل لسه متاح؟"),
+            Phone.WhatsAppLink(p.AdvertiserPhone, p.Kind == ListingKind.Wanted
+                ? $"السلام عليكم، شفت طلبك ({p.Title}) في {p.Area?.Name} وميزانيتك {Fmt.Price(p)} على {s.SiteName}. عندي عقار ممكن يناسبك."
+                : $"السلام عليكم، شفت إعلان {p.Title} في {p.Area?.Name} بسعر {Fmt.Price(p)} على {s.SiteName}. هل لسه متاح؟"),
             p.Images.OrderBy(i => i.SortOrder).Select(i => Image(i.FileName)).ToList(),
             similar.Select(PropertyCard).ToList());
     }

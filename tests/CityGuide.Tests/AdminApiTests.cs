@@ -363,4 +363,23 @@ public class AdminApiTests
         using var scope3 = f.Services.CreateScope();
         Assert.InRange((scope3.ServiceProvider.GetRequiredService<AppDbContext>().Properties.AsNoTracking().First(p => p.Id == a).ExpiresAt!.Value - DateTime.UtcNow).TotalDays, 1.9, 2.0);
     }
+
+    [Fact]
+    public async Task The_admin_can_create_and_edit_a_wanted_listing_and_sees_its_kind()
+    {
+        await using var f = Create();
+        await SeedAsync(f);
+        var c = await SignedIn(f);
+
+        var id = (await Json(await c.PostAsync("/api/v1/admin/properties", PropertyForm(f, m => m.Add(new StringContent("Wanted"), "kind"))))).GetProperty("id").GetInt32();
+        var d = await Json(await c.GetAsync($"/api/v1/admin/properties/{id}"));
+        Assert.Equal("Wanted", d.GetProperty("form").GetProperty("kind").GetString());
+        Assert.Equal("تم إيجاد عقار", d.GetProperty("closedText").GetString());
+
+        // Saving the form again without a kind (an old page) keeps it; naming one changes it.
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsync($"/api/v1/admin/properties/{id}", PropertyForm(f))).StatusCode);
+        Assert.Equal("Wanted", (await Json(await c.GetAsync($"/api/v1/admin/properties/{id}"))).GetProperty("form").GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsync($"/api/v1/admin/properties/{id}", PropertyForm(f, m => m.Add(new StringContent("Offer"), "kind")))).StatusCode);
+        Assert.Equal("Offer", (await Json(await c.GetAsync($"/api/v1/admin/properties/{id}"))).GetProperty("form").GetProperty("kind").GetString());
+    }
 }

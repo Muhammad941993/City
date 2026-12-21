@@ -5,6 +5,8 @@ namespace CityGuide.Web.Services;
 /// <summary>Filters from the properties list page (all optional).</summary>
 public class PropertyFilter
 {
+    /// <summary>Offers by default: the list, home page and search never mix in what visitors are looking for (Wanted).</summary>
+    public ListingKind Kind { get; set; } = ListingKind.Offer;
     public ListingPurpose? Purpose { get; set; }
     public PropertyType? Type { get; set; }
     public int? AreaId { get; set; }
@@ -16,7 +18,7 @@ public class PropertyFilter
     public PropertySort Sort { get; set; } = PropertySort.Newest;
 
     public bool HasAdvancedFilters =>
-        Type is not null || AreaId is not null || MinPrice is not null || MaxPrice is not null ||
+        Kind != ListingKind.Offer || Type is not null || AreaId is not null || MinPrice is not null || MaxPrice is not null ||
         MinSize is not null || MaxSize is not null || Advertiser is not null || Sort != PropertySort.Newest;
 }
 
@@ -26,6 +28,8 @@ public static class PropertySearch
     {
         q = q.WherePubliclyVisible(nowUtc);
 
+        var kind = f.Kind;
+        q = q.Where(p => p.Kind == kind);
         if (f.Purpose is { } purpose) q = q.Where(p => p.Purpose == purpose);
         if (f.Type is { } type) q = q.Where(p => p.Type == type);
         if (f.AreaId is { } area) q = q.Where(p => p.AreaId == area);
@@ -47,10 +51,10 @@ public static class PropertySearch
         };
     }
 
-    /// <summary>Same purpose and type, preferring the same area and a similar price.</summary>
+    /// <summary>Same kind, purpose and type, preferring the same area and a similar price.</summary>
     public static IQueryable<Property> Similar(IQueryable<Property> q, Property p, DateTime nowUtc) =>
         q.WherePubliclyVisible(nowUtc)
-         .Where(x => x.Id != p.Id && x.Purpose == p.Purpose && x.Type == p.Type && x.Status == ListingStatus.Published)
+         .Where(x => x.Id != p.Id && x.Kind == p.Kind && x.Purpose == p.Purpose && x.Type == p.Type && x.Status == ListingStatus.Published)
          .OrderByDescending(x => x.AreaId == p.AreaId)
          .ThenBy(x => x.Price > p.Price ? x.Price - p.Price : p.Price - x.Price);
 }
