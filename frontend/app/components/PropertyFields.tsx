@@ -10,6 +10,7 @@ const FINISHING = [
 
 /** The values a property form starts with (a property being edited); enums by name, all optional. */
 export type PropertyDefaults = {
+  kind?: string;
   purpose?: string;
   type?: string;
   price?: number;
@@ -29,8 +30,10 @@ export type PropertyDefaults = {
 type Errors = Record<string, string> | undefined;
 
 /**
- * What the listing is: sale or rent, type, area, price, size, rooms (homes only), floor and finishing (not land), description.
+ * What the listing is: offer or wanted, sale or rent, type, area, price, size, rooms (homes only), floor and finishing (not land), description.
  * `type` is the currently chosen type (the page keeps it, so rooms/floor fields can be hidden); `onType` reports a change.
+ * `kind` is "Offer" (I have a property) or "Wanted" (I am looking for one); `onKind` reports a change. For a wanted listing the
+ * price is the highest budget and the size the smallest, and the words change to match.
  * Shared by the public add form and the admin editor.
  */
 export function PropertyDetailsFields({
@@ -39,25 +42,42 @@ export function PropertyDetailsFields({
   errors,
   type,
   onType,
+  kind,
+  onKind,
 }: {
   areas: AreaItem[];
   d?: PropertyDefaults | null;
   errors: Errors;
   type: string;
   onType: (t: string) => void;
+  kind: string;
+  onKind: (k: string) => void;
 }) {
   const home = type === "" || type === "Apartment" || type === "House";
+  const wanted = kind === "Wanted";
   return (
     <>
       <fieldset className="choices">
-        <legend>عايز تبيع ولا تأجّر؟</legend>
+        <legend>إنت عايز إيه؟</legend>
+        <label className="choice">
+          <input type="radio" name="kind" value="Offer" checked={!wanted} onChange={() => onKind("Offer")} />
+          <span>عندي عقار</span>
+        </label>
+        <label className="choice">
+          <input type="radio" name="kind" value="Wanted" checked={wanted} onChange={() => onKind("Wanted")} />
+          <span>محتاج عقار</span>
+        </label>
+      </fieldset>
+
+      <fieldset className="choices">
+        <legend>{wanted ? "عايز تشتري ولا تستأجر؟" : "عايز تبيع ولا تأجّر؟"}</legend>
         <label className="choice">
           <input type="radio" name="purpose" value="Sale" required defaultChecked={d?.purpose === "Sale"} />
-          <span>بيع</span>
+          <span>{wanted ? "شراء" : "بيع"}</span>
         </label>
         <label className="choice">
           <input type="radio" name="purpose" value="Rent" required defaultChecked={d?.purpose === "Rent"} />
-          <span>إيجار</span>
+          <span>{wanted ? "استئجار" : "إيجار"}</span>
         </label>
       </fieldset>
       <FieldError errors={errors} name="purpose" />
@@ -87,19 +107,19 @@ export function PropertyDetailsFields({
       </label>
       <div className="grid-2">
         <label className="field">
-          السعر (بالجنيه) <span className="hint">للإيجار: الإيجار الشهري</span>
+          {wanted ? "أقصى ميزانية (بالجنيه)" : "السعر (بالجنيه)"} <span className="hint">للإيجار: الإيجار الشهري</span>
           <input className="input" name="price" type="number" min={1} step={1} inputMode="numeric" placeholder="مثال: 1450000" required defaultValue={d?.price} />
           <FieldError errors={errors} name="price" />
         </label>
         <label className="field">
-          المساحة (متر)
+          {wanted ? "أقل مساحة (متر)" : "المساحة (متر)"}
           <input className="input" name="size" type="number" min={1} inputMode="numeric" placeholder="مثال: 140" required defaultValue={d?.size} />
           <FieldError errors={errors} name="size" />
         </label>
       </div>
       <div className="grid-2" hidden={!home}>
         <label className="field">
-          عدد الغرف
+          {wanted ? "عدد الغرف المطلوب" : "عدد الغرف"}
           <input className="input" name="rooms" type="number" min={0} max={50} inputMode="numeric" disabled={!home} defaultValue={d?.rooms ?? ""} />
         </label>
         <label className="field">
@@ -125,7 +145,8 @@ export function PropertyDetailsFields({
         </label>
       </div>
       <label className="field">
-        وصف العقار <span className="hint">(الدور، التشطيب، القرب من المدارس والمواصلات…)</span>
+        {wanted ? "اكتب طلبك" : "وصف العقار"}{" "}
+        <span className="hint">{wanted ? "(المواصفات اللي بتدوّر عليها، القرب من المدارس والمواصلات…)" : "(الدور، التشطيب، القرب من المدارس والمواصلات…)"}</span>
         <textarea className="input" name="description" maxLength={2000} defaultValue={d?.description ?? ""} />
       </label>
     </>
@@ -133,7 +154,7 @@ export function PropertyDetailsFields({
 }
 
 /** Who is advertising: name, mobile number, owner or broker, map link. */
-export function PropertyContactFields({ d, errors }: { d?: PropertyDefaults | null; errors: Errors }) {
+export function PropertyContactFields({ d, errors, kind = "Offer" }: { d?: PropertyDefaults | null; errors: Errors; kind?: string }) {
   return (
     <>
       <label className="field">
@@ -158,11 +179,13 @@ export function PropertyContactFields({ d, errors }: { d?: PropertyDefaults | nu
         </label>
       </fieldset>
       <FieldError errors={errors} name="advertiserType" />
-      <label className="field">
-        لينك الخريطة <span className="hint">(اختياري — من جوجل ماب)</span>
-        <input className="input ltr" name="mapUrl" type="url" placeholder="https://maps.app.goo.gl/…" maxLength={500} defaultValue={d?.mapUrl ?? ""} />
-        <FieldError errors={errors} name="mapUrl" />
-      </label>
+      {kind !== "Wanted" && (
+        <label className="field">
+          لينك الخريطة <span className="hint">(اختياري — من جوجل ماب)</span>
+          <input className="input ltr" name="mapUrl" type="url" placeholder="https://maps.app.goo.gl/…" maxLength={500} defaultValue={d?.mapUrl ?? ""} />
+          <FieldError errors={errors} name="mapUrl" />
+        </label>
+      )}
     </>
   );
 }

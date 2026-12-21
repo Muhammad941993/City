@@ -40,6 +40,7 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
   const errors = actionData?.fields;
   const form = useRef<HTMLFormElement>(null);
   const [type, setType] = useState("");
+  const [kind, setKind] = useState("Offer");
   const [step, setStep] = useState(0);
   const [seenErrors, setSeenErrors] = useState(errors);
 
@@ -80,24 +81,28 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
         <FormError message={actionData?.error} />
 
         <section className="step stack" data-step="0" aria-label="بيانات العقار" hidden={step !== 0}>
-          <PropertyDetailsFields areas={options.areas} errors={errors} type={type} onType={setType} />
+          <PropertyDetailsFields areas={options.areas} errors={errors} type={type} onType={setType} kind={kind} onKind={setKind} />
         </section>
 
         <section className="step stack" data-step="1" aria-label="الصور" hidden={step !== 1}>
           <h2>صور العقار</h2>
-          <p className="muted small">من 1 لـ {options.maxImages} صور. الصور الواضحة بتجيب اتصالات أكتر.</p>
+          <p className="muted small">
+            {kind === "Wanted"
+              ? `الصور اختيارية: لو عندك صورة تشبه اللي بتدوّر عليه ضيفها (لحد ${options.maxImages} صور).`
+              : `من 1 لـ ${options.maxImages} صور. الصور الواضحة بتجيب اتصالات أكتر.`}
+          </p>
           <ImagePicker
             name="images"
             max={options.maxImages}
-            required
+            required={kind !== "Wanted"}
             error={errors?.images}
-            label={<span className="btn btn-block">اختار صور العقار</span>}
+            label={<span className="btn btn-block">{kind === "Wanted" ? "اختار صور (اختياري)" : "اختار صور العقار"}</span>}
           />
         </section>
 
         <section className="step stack" data-step="2" aria-label="بيانات التواصل" hidden={step !== 2}>
-          <PropertyContactFields errors={errors} />
-          <div className="notice">رقمك مش هيظهر للناس غير بعد ما نراجع إعلانك.</div>
+          <PropertyContactFields errors={errors} kind={kind} />
+          <div className="notice">رقمك مش هيظهر للناس غير بعد ما نراجع {kind === "Wanted" ? "طلبك" : "إعلانك"}.</div>
           <Turnstile siteKey={site.turnstileSiteKey} resetOn={actionData} />
         </section>
 

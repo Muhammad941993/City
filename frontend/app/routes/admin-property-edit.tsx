@@ -92,6 +92,7 @@ export default function AdminPropertyEdit({ loaderData: { options, detail: p }, 
   const busy = useNavigation().state === "submitting";
   const errors = actionData?.fields;
   const [type, setType] = useState(p?.form.type ?? "");
+  const [kind, setKind] = useState(p?.form.kind ?? "Offer");
 
   return (
     <div className="page">
@@ -106,8 +107,8 @@ export default function AdminPropertyEdit({ loaderData: { options, detail: p }, 
         <Form method="post" encType="multipart/form-data" className="card pad stack" key={p ? `${p.id}-${p.status}-${p.images.length}-${flash ?? ""}` : "new"}>
           <h1>{p ? `عقار #${p.id}` : "إضافة عقار"}</h1>
           <FormError message={actionData?.error} />
-          <PropertyDetailsFields areas={options.areas} d={p?.form} errors={errors} type={type} onType={setType} />
-          <PropertyContactFields d={p?.form} errors={errors} />
+          <PropertyDetailsFields areas={options.areas} d={p?.form} errors={errors} type={type} onType={setType} kind={kind} onKind={setKind} />
+          <PropertyContactFields d={p?.form} errors={errors} kind={kind} />
           <label className="field">
             <ImagePicker name="images" max={options.maxImages} error={errors?.images} label="إضافة صور" />
           </label>

@@ -286,6 +286,7 @@ export interface paths {
             parameters: {
                 query?: {
                     purpose?: components["schemas"]["ListingPurpose"];
+                    kind?: components["schemas"]["ListingKind"];
                     type?: components["schemas"]["PropertyType"];
                     area?: number;
                     minPrice?: number;
@@ -3511,6 +3512,7 @@ export interface components {
             advertiserName: string;
             advertiserPhone: string;
             advertiserType: string;
+            kind: string;
         };
         AdminPropertyRow: {
             /** Format: int32 */
@@ -3731,6 +3733,8 @@ export interface components {
             label: string;
         };
         /** @enum {unknown} */
+        ListingKind: "Offer" | "Wanted";
+        /** @enum {unknown} */
         ListingPurpose: "Sale" | "Rent";
         LoginBody: {
             email: null | string;
@@ -3855,6 +3859,7 @@ export interface components {
             ago: string;
             telLink: string;
             whatsAppLink: null | string;
+            kind: components["schemas"]["ListingKind"];
         };
         PropertyDetail: {
             card: components["schemas"]["PropertyCard"];
