@@ -15,10 +15,10 @@ export async function clientLoader({ request }: Route.LoaderArgs) {
 }
 
 /** The queue buttons: what each does on the API, and which message to show afterwards. */
-const ACTIONS: Record<string, { path: (id: string) => string; done: string; reason?: boolean }> = {
-  approveProperty: { path: (id) => `/api/v1/admin/properties/${id}/approve`, done: "propertyApproved" },
+const ACTIONS: Record<string, { path: (id: string) => string; done: string; reason?: boolean; days?: boolean }> = {
+  approveProperty: { path: (id) => `/api/v1/admin/properties/${id}/approve`, done: "propertyApproved", days: true },
   rejectProperty: { path: (id) => `/api/v1/admin/properties/${id}/reject`, done: "propertyRejected", reason: true },
-  renewProperty: { path: (id) => `/api/v1/admin/properties/${id}/renew`, done: "propertyRenewed" },
+  renewProperty: { path: (id) => `/api/v1/admin/properties/${id}/renew`, done: "propertyRenewed", days: true },
   closeProperty: { path: (id) => `/api/v1/admin/properties/${id}/close`, done: "propertyClosed" },
   approvePlace: { path: (id) => `/api/v1/admin/places/${id}/approve`, done: "placeApproved" },
   rejectPlace: { path: (id) => `/api/v1/admin/places/${id}/reject`, done: "placeRejected", reason: true },
@@ -32,7 +32,12 @@ export async function clientAction({ request }: Route.ActionArgs) {
   const id = String(form.get("id") ?? "");
   const act = ACTIONS[intent];
   if (!act || !/^\d{1,9}$/.test(id)) throw data("Bad Request", { status: 400 });
-  const body = act.reason ? { reason: String(form.get("reason") ?? "").slice(0, 300) } : undefined;
+  const days = Number.parseInt(String(form.get("days") ?? ""), 10);
+  const body = act.reason
+    ? { reason: String(form.get("reason") ?? "").slice(0, 300) }
+    : act.days && Number.isFinite(days)
+      ? { days }
+      : undefined;
   // A missing item (someone else handled it first) is not an error for the admin: the queue just shows the current state.
   await adminCall(request, "POST", act.path(id), body, { allowMissing: true });
   return redirect(act.done ? `/admin?done=${act.done}` : "/admin");
@@ -42,6 +47,18 @@ export function meta({ matches, location }: Route.MetaArgs) {
   const root = matches[0].loaderData;
   if (!root) return [];
   return pageMeta({ ...root, location, title: "لوحة التحكم", noIndex: true });
+}
+
+/** Approve / renew with an optional number of days (empty = the default from the settings page). */
+function ActDays({ intent, id, label, placeholder }: { intent: string; id: number; label: string; placeholder: number }) {
+  return (
+    <Form method="post" className="inline-form">
+      <input type="hidden" name="intent" value={intent} />
+      <input type="hidden" name="id" value={id} />
+      <input className="input ltr" name="days" type="number" inputMode="numeric" min={1} max={365} placeholder={`${placeholder} يوم`} aria-label="عدد الأيام" style={{ width: 96 }} />
+      <button className="btn btn-primary btn-sm">{label}</button>
+    </Form>
+  );
 }
 
 /** A one-button form for a queue action. */
@@ -138,7 +155,7 @@ export default function Admin({ loaderData: q }: Route.ComponentProps) {
                 </div>
               </div>
               <div className="inline-form">
-                <Act intent="approveProperty" id={p.id} label="موافقة ونشر" className="btn btn-primary btn-sm" />
+                <ActDays intent="approveProperty" id={p.id} label="موافقة ونشر" placeholder={q.defaultDays} />
                 {p.whatsAppLink && (
                   <a className="btn btn-wa btn-sm" href={p.whatsAppLink} target="_blank" rel="noopener">
                     <Icon name="whatsapp" size={18} /> تواصل
@@ -206,7 +223,10 @@ export default function Admin({ loaderData: q }: Route.ComponentProps) {
           {q.expiring.map((p) => (
             <div className="queue-item" key={p.id}>
               <div>
-                <b>{p.title}</b> — {p.priceText} <span className="muted small">· بينتهي {p.expiresText}</span>
+                <b>{p.title}</b> — {p.priceText} <span className="muted small">
+                  · بينتهي {p.expiresText}
+                  {p.autoDelete ? " (هيتحذف تلقائيًا)" : ""}
+                </span>
               </div>
               <div className="inline-form">
                 {p.whatsAppLink && (
@@ -214,7 +234,7 @@ export default function Admin({ loaderData: q }: Route.ComponentProps) {
                     <Icon name="whatsapp" size={18} /> ابعت تذكير
                   </a>
                 )}
-                <Act intent="renewProperty" id={p.id} label="تجديد 30 يوم" className="btn btn-primary btn-sm" />
+                <ActDays intent="renewProperty" id={p.id} label="تجديد" placeholder={q.defaultDays} />
                 <Act intent="closeProperty" id={p.id} label={p.closedText} />
               </div>
             </div>

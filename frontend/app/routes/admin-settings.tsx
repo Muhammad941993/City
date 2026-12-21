@@ -1,4 +1,4 @@
-// /admin/settings — city name, site WhatsApp number and feature switches (port of Admin/Settings.cshtml).
+// /admin/settings — city name, site WhatsApp number, property photo limit and days, and feature switches (port of Admin/Settings.cshtml).
 import { Form, data, useActionData } from "react-router";
 import type { Route } from "./+types/admin-settings";
 import { AdminNav } from "~/components/AdminNav";
@@ -16,8 +16,14 @@ export async function clientAction({ request }: Route.ActionArgs) {
   const intent = String(form.get("intent") ?? "");
   const base = "/api/v1/admin/settings";
   let res;
-  if (intent === "city" || intent === "whatsapp") {
-    res = await adminCall<ActionMessage>(request, "POST", `${base}/${intent}`, { value: String(form.get("value") ?? "").slice(0, 100) });
+  const VALUE_PATHS: Record<string, string> = {
+    city: "city",
+    whatsapp: "whatsapp",
+    photos: "max-property-photos",
+    days: "default-property-days",
+  };
+  if (VALUE_PATHS[intent]) {
+    res = await adminCall<ActionMessage>(request, "POST", `${base}/${VALUE_PATHS[intent]}`, { value: String(form.get("value") ?? "").slice(0, 100) });
   } else if (intent === "feature") {
     const key = String(form.get("key") ?? "");
     if (!/^[a-z]{1,30}$/.test(key)) throw data("Bad Request", { status: 400 });
@@ -67,6 +73,33 @@ export default function AdminSettingsPage({ loaderData: d }: Route.ComponentProp
             رقم واتساب
           </label>
           <input className="input ltr" id="whatsApp" name="value" type="tel" inputMode="tel" defaultValue={d.whatsApp} placeholder="01012345678" style={{ flex: "1 1 220px" }} />
+          <button className="btn btn-primary btn-sm">حفظ</button>
+        </Form>
+      </section>
+
+      <section className="card pad stack">
+        <h2>العقارات</h2>
+        <p className="muted small">
+          أقصى عدد صور للعقار الواحد (من 1 لـ {d.maxPropertyPhotosLimit}). بيتطبق على الإعلانات الجديدة وعلى الإضافة من لوحة التحكم.
+        </p>
+        <Form method="post" className="inline-form" preventScrollReset>
+          <input type="hidden" name="intent" value="photos" />
+          <label className="sr-only" htmlFor="maxPhotos">
+            أقصى عدد صور للعقار
+          </label>
+          <input className="input ltr" id="maxPhotos" name="value" type="number" inputMode="numeric" min={1} max={d.maxPropertyPhotosLimit} defaultValue={d.maxPropertyPhotos} required style={{ flex: "0 1 120px" }} />
+          <button className="btn btn-primary btn-sm">حفظ</button>
+        </Form>
+        <p className="muted small">
+          عدد الأيام اللي العقار بيفضل منشور فيها لما توافق عليه من غير ما تكتب رقم (من {d.minDays} لـ {d.maxDays}). بعد ما المدة تخلص، العقار وصوره
+          بيتحذفوا نهائيًا لو «الحذف التلقائي» شغّال عليه (الافتراضي).
+        </p>
+        <Form method="post" className="inline-form" preventScrollReset>
+          <input type="hidden" name="intent" value="days" />
+          <label className="sr-only" htmlFor="defaultDays">
+            عدد أيام النشر الافتراضي
+          </label>
+          <input className="input ltr" id="defaultDays" name="value" type="number" inputMode="numeric" min={d.minDays} max={d.maxDays} defaultValue={d.defaultPropertyDays} required style={{ flex: "0 1 120px" }} />
           <button className="btn btn-primary btn-sm">حفظ</button>
         </Form>
       </section>

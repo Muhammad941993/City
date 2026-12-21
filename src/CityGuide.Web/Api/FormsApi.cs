@@ -25,7 +25,7 @@ public record PlaceFormData(
 public record PlaceFormOptions(List<CategoryItem> Categories, List<AreaItem> Areas, bool ImagesEnabled, int MaxImages);
 
 /// <summary>Everything the add-property form needs to draw its pickers.</summary>
-public record PropertyFormOptions(List<AreaItem> Areas, int MaxImages);
+public record PropertyFormOptions(List<AreaItem> Areas, int MaxImages, int DefaultDays);
 
 /// <summary>
 /// The public forms as JSON/multipart endpoints (decision 034): reports, add place (or a correction), add property.
@@ -115,7 +115,7 @@ public static class FormsApi
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
-        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), site.Value.MaxPropertyPhotos));
+        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), site.Value.MaxPropertyPhotos, site.Value.DefaultPropertyDays));
     }
 
     // ---------- add place / property ----------

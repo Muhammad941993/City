@@ -1966,6 +1966,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/max-property-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ValueBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionMessage"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionMessage"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings/default-property-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ValueBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionMessage"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionMessage"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings/features/{key}": {
         parameters: {
             query?: never;
@@ -2369,7 +2465,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["DaysBody"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -2457,7 +2557,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["DaysBody"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -3222,6 +3326,7 @@ export interface components {
             expiresText: string;
             whatsAppLink: null | string;
             closedText: string;
+            autoDelete: boolean;
         };
         AdminFeature: {
             key: string;
@@ -3379,6 +3484,11 @@ export interface components {
             isFeatured: boolean;
             closedText: string;
             images: components["schemas"]["AdminImageRef"][];
+            autoDelete: boolean;
+            /** Format: int32 */
+            defaultDays: number;
+            /** Format: int32 */
+            maxImages: number;
         };
         AdminPropertyForm: {
             purpose: string;
@@ -3424,6 +3534,8 @@ export interface components {
             expiring: components["schemas"]["AdminExpiring"][];
             reports: components["schemas"]["AdminReport"][];
             topCategories: components["schemas"]["NameCount"][];
+            /** Format: int32 */
+            defaultDays: number;
         };
         AdminReport: {
             /** Format: int32 */
@@ -3454,6 +3566,16 @@ export interface components {
             cityNameMaxLength: number;
             whatsApp: string;
             features: components["schemas"]["AdminFeature"][];
+            /** Format: int32 */
+            maxPropertyPhotos: number;
+            /** Format: int32 */
+            maxPropertyPhotosLimit: number;
+            /** Format: int32 */
+            defaultPropertyDays: number;
+            /** Format: int32 */
+            minDays: number;
+            /** Format: int32 */
+            maxDays: number;
         };
         AdminStats: {
             /** Format: int32 */
@@ -3537,6 +3659,10 @@ export interface components {
             /** Format: int32 */
             area: null | number;
             places: components["schemas"]["PagedOfPlaceCard"];
+        };
+        DaysBody: {
+            /** Format: int32 */
+            days: null | number;
         };
         DisableTwoFactorBody: {
             password: null | string;
@@ -3750,6 +3876,8 @@ export interface components {
             areas: components["schemas"]["AreaItem"][];
             /** Format: int32 */
             maxImages: number;
+            /** Format: int32 */
+            defaultDays: number;
         };
         /** @enum {unknown} */
         PropertySort: "Newest" | "PriceAsc" | "PriceDesc" | null;

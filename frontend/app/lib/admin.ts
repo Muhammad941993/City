@@ -7,9 +7,9 @@ export function safeReturn(value: string | null | undefined): string {
 
 /** Confirmation texts shown after a queue action: the address carries only a key from this list, never free text. */
 export const DONE_MESSAGES: Record<string, string> = {
-  propertyApproved: "تم نشر الإعلان لمدة 30 يوم.",
+  propertyApproved: "تم نشر الإعلان.",
   propertyRejected: "تم رفض الإعلان.",
-  propertyRenewed: "تم تجديد الإعلان 30 يوم.",
+  propertyRenewed: "تم تجديد الإعلان.",
   propertyClosed: "تم تعليم الإعلان: تم البيع / التأجير.",
   placeApproved: "تم نشر البيانات.",
   placeRejected: "تم الرفض.",

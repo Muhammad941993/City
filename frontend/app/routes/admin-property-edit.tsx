@@ -42,9 +42,11 @@ export async function clientAction({ request, params }: Route.ActionArgs) {
 
   const base = `/api/v1/admin/properties/${id}`;
   switch (intent) {
-    case "approve":
-      await adminCall(request, "POST", `${base}/approve`);
+    case "approve": {
+      const days = Number.parseInt(String(form.get("days") ?? ""), 10);
+      await adminCall(request, "POST", `${base}/approve`, Number.isFinite(days) ? { days } : undefined);
       return redirect(`${here}?saved=published`);
+    }
     case "reject":
       await adminCall(request, "POST", `${base}/reject`, { reason: String(form.get("reason") ?? "").slice(0, 300) });
       return redirect(`${here}?saved=rejected`);
@@ -79,7 +81,7 @@ export function meta({ matches, location, loaderData }: Route.MetaArgs) {
 
 const FLASH: Record<string, string> = {
   true: "تم الحفظ.",
-  published: "تم النشر لمدة 30 يوم.",
+  published: "تم النشر.",
   rejected: "تم الرفض.",
   closed: "تم التعليم كمباع / مؤجر.",
 };
@@ -109,6 +111,23 @@ export default function AdminPropertyEdit({ loaderData: { options, detail: p }, 
           <label className="field">
             <ImagePicker name="images" max={options.maxImages} error={errors?.images} label="إضافة صور" />
           </label>
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+            <label className="field">
+              عدد أيام النشر من النهاردة
+              <span className="hint">
+                {" "}
+                (سيبه فاضي = {p ? "من غير تغيير" : `الافتراضي ${options.defaultDays} يوم`}؛ بيتحسب من لحظة الحفظ)
+              </span>
+              <input className="input ltr" name="days" type="number" inputMode="numeric" min={1} max={365} placeholder={String(options.defaultDays)} style={{ maxWidth: 160 }} />
+            </label>
+            <label className="field">
+              الحذف التلقائي لما المدة تخلص
+              <select className="input" name="autoDelete" defaultValue={p && !p.autoDelete ? "false" : "true"} style={{ maxWidth: 280 }}>
+                <option value="true">شغّال: يتحذف الإعلان وصوره نهائيًا</option>
+                <option value="false">متوقف: يتعلّم «منتهي» بس</option>
+              </select>
+            </label>
+          </fieldset>
           <div className="actions">
             <button className="btn btn-primary" type="submit" name="intent" value="save" disabled={busy}>
               حفظ
@@ -129,13 +148,24 @@ export default function AdminPropertyEdit({ loaderData: { options, detail: p }, 
               </div>
               {p.rejectionReason && <div className="small muted">سبب الرفض: {p.rejectionReason}</div>}
               {p.publishedText && <div className="small">نُشر: {p.publishedText}</div>}
-              {p.expiresText && <div className="small">ينتهي: {p.expiresText}</div>}
+              {p.expiresText && (
+                <div className="small">
+                  ينتهي: {p.expiresText} · {p.autoDelete ? "هيتحذف تلقائيًا بعدها" : "مش هيتحذف تلقائيًا"}
+                </div>
+              )}
               {p.isPubliclyVisible && (
                 <a className="small" href={`/properties/${p.id}`} target="_blank" rel="noopener">
                   شوف الإعلان على الموقع
                 </a>
               )}
-              <ActionButton intent="approve" label={p.status === "Published" ? "تجديد 30 يوم" : "موافقة ونشر"} className="btn btn-primary btn-block" />
+              <Form method="post" className="inline-form" preventScrollReset>
+                <input type="hidden" name="intent" value="approve" />
+                <label className="sr-only" htmlFor="approveDays">
+                  عدد الأيام
+                </label>
+                <input className="input ltr" id="approveDays" name="days" type="number" inputMode="numeric" min={1} max={365} placeholder={`${p.defaultDays} يوم`} style={{ flex: "0 1 110px" }} />
+                <button className="btn btn-primary btn-sm">{p.status === "Published" ? "تجديد" : "موافقة ونشر"}</button>
+              </Form>
               {p.status === "Published" && <ActionButton intent="close" label={p.closedText} className="btn btn-block" />}
               <RejectBox />
               <div className="actions">

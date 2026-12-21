@@ -33,7 +33,7 @@ public record AdminPendingPlace(
     string Hours, string? Description, string? SubmitterName, string? SubmitterPhoneDisplay, string? SubmitterWhatsAppLink,
     AdminPlaceSummary? Original);
 
-public record AdminExpiring(int Id, string Title, string PriceText, string ExpiresText, string? WhatsAppLink, string ClosedText);
+public record AdminExpiring(int Id, string Title, string PriceText, string ExpiresText, string? WhatsAppLink, string ClosedText, bool AutoDelete);
 
 public record AdminReport(
     int Id, bool IsRemoval, int? PlaceId, string? PlaceName, string? PlacePhoneDisplay, int? PropertyId, string? PropertyTitle,
@@ -43,7 +43,7 @@ public record NameCount(string Name, int Count);
 
 public record AdminQueue(
     bool PropertiesEnabled, AdminStats Stats, List<AdminPendingProperty> PendingProperties, List<AdminPendingPlace> PendingPlaces,
-    List<AdminExpiring> Expiring, List<AdminReport> Reports, List<NameCount> TopCategories);
+    List<AdminExpiring> Expiring, List<AdminReport> Reports, List<NameCount> TopCategories, int DefaultDays);
 
 /// <summary>Why a listing is refused or turned down (optional text for the advertiser's record).</summary>
 public record ReasonBody(string? Reason);
@@ -191,11 +191,12 @@ public static class AdminApi
                 p.Id, p.Title, Fmt.Price(p), Fmt.Date(clock.ToLocal(p.ExpiresAt!.Value)),
                 Phone.WhatsAppLink(p.AdvertiserPhone,
                     $"السلام عليكم يا {p.AdvertiserName}، إعلان {p.Title} على {siteName} هيخلص يوم {Fmt.Date(clock.ToLocal(p.ExpiresAt!.Value))}. تحب نجدده ولا العقار اتباع/اتأجر؟"),
-                p.Purpose.ClosedText())).ToList(),
+                p.Purpose.ClosedText(), p.AutoDelete)).ToList(),
             reports.Select(r => new AdminReport(
                 r.Id, r.IsRemovalRequest, r.PlaceId, r.Place?.Name, r.Place is null ? null : Phone.Display(r.Place.Phone),
                 r.PropertyId, r.Property?.Title, Fmt.Ago(r.CreatedAt, now), r.DisplayMessage)).ToList(),
-            top.Select(x => new NameCount(x.Key, x.Count)).ToList());
+            top.Select(x => new NameCount(x.Key, x.Count)).ToList(),
+            site.Value.DefaultPropertyDays);
     }
 
     // ---------- review actions (same services as the Razor queue) ----------
