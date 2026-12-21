@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { checkPickedImages } from "~/lib/images";
 
 /** The message the API gave for one field (or nothing). */
 export function FieldError({ errors, name }: { errors?: Record<string, string>; name: string }) {
@@ -23,8 +24,24 @@ export function FormError({ message }: { message?: string | null }) {
  * A photo picker with small previews (was data-preview in site.js). The files stay in the input, so the form sends
  * them as they are; the previews only show what was chosen.
  */
-export function ImagePicker({ name, max, required, error, label }: { name: string; max: number; required?: boolean; error?: string; label: React.ReactNode }) {
+export function ImagePicker({
+  name,
+  max,
+  maxMegabytes = 5,
+  required,
+  error,
+  label,
+}: {
+  name: string;
+  max: number;
+  /** The most one photo may weigh; a bigger one is refused here, before anything is uploaded. */
+  maxMegabytes?: number;
+  required?: boolean;
+  error?: string;
+  label: React.ReactNode;
+}) {
   const [urls, setUrls] = useState<string[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]);
 
   return (
@@ -37,11 +54,23 @@ export function ImagePicker({ name, max, required, error, label }: { name: strin
         multiple
         required={required}
         className="file-input"
-        onChange={(e) => setUrls(Array.from(e.currentTarget.files ?? []).filter((f) => f.type.startsWith("image/")).slice(0, max).map((f) => URL.createObjectURL(f)))}
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          const found = checkPickedImages(files, max, maxMegabytes);
+          if (found) {
+            // Nothing wrong is kept: the choice is emptied so it cannot be sent by mistake.
+            e.currentTarget.value = "";
+            setUrls([]);
+            setProblem(found.message);
+            return;
+          }
+          setProblem(null);
+          setUrls(files.map((f) => URL.createObjectURL(f)));
+        }}
       />
-      {error && (
+      {(problem ?? error) && (
         <span className="error" role="alert">
-          {error}
+          {problem ?? error}
         </span>
       )}
       <div className="thumbs">

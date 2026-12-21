@@ -7,7 +7,8 @@ public class ImageOptions
 {
     /// <summary>Folder for uploaded images. Relative paths are resolved under wwwroot.</summary>
     public string UploadPath { get; set; } = "uploads";
-    public long MaxBytes { get; set; } = 8 * 1024 * 1024;
+    /// <summary>Largest photo accepted, in bytes (5 MB). The forms check it in the browser before uploading, and the server checks again.</summary>
+    public long MaxBytes { get; set; } = 5 * 1024 * 1024;
     public int FullWidth { get; set; } = 1280;
     public int ThumbWidth { get; set; } = 480;
     public int Quality { get; set; } = 75;

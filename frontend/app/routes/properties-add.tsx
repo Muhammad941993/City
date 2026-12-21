@@ -149,9 +149,9 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
             extra={
               <label className="field">
                 <span>
-                  صور <span className="hint">(اختياري، لحد {options.maxImages} صور — الصور الواضحة بتجيب اتصالات أكتر)</span>
+                  صور <span className="hint">(اختياري، لحد {options.maxImages} صور، كل صورة لحد {options.maxImageMegabytes} ميجا — الصور الواضحة بتجيب اتصالات أكتر)</span>
                 </span>
-                <ImagePicker name="images" max={options.maxImages} error={errors?.images} label={<span className="btn btn-block">إضافة صور</span>} />
+                <ImagePicker name="images" max={options.maxImages} maxMegabytes={options.maxImageMegabytes} error={errors?.images} label={<span className="btn btn-block">إضافة صور</span>} />
               </label>
             }
           />

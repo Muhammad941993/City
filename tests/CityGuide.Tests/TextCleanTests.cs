@@ -53,16 +53,28 @@ public class TextCleanTests
     }
 
     [Fact]
-    public void JSON_bodies_are_cleaned_as_they_are_read()
+    public async Task A_NUL_in_a_JSON_body_is_refused_with_400_before_it_reaches_the_database()
     {
-        var o = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        o.Converters.Add(new CleanStringConverter());
-        var r = JsonSerializer.Deserialize<Body>("""{"text":"a\u0000b\u202E","other":null}""", o)!;
-        Assert.Equal("ab", r.Text);
-        Assert.Null(r.Other);
+        await using var f = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Development");
+            b.UseSetting("Database:InMemory", "true");
+            b.UseSetting("Database:InMemoryName", Guid.NewGuid().ToString());
+            b.UseSetting("Cors:AllowedOrigins:0", "http://localhost");
+        });
+        var c = f.CreateClient();
+        c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 Chrome/120");
+        c.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "http://localhost");
+        foreach (var body in new[] { "{\"email\":\"a\\u0000b\",\"password\":\"x\"}", "{\"email\":\"a\\U0000b\",\"password\":\"x\"}" })
+        {
+            var r = await c.PostAsync("/api/v1/admin/login", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        }
+        // An honest body still goes through untouched (the body is put back for the endpoint).
+        var ok = await c.PostAsync("/api/v1/admin/login", new StringContent("{\"email\":\"nobody@example.org\",\"password\":\"x\"}", System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Contains("\"error\"", await ok.Content.ReadAsStringAsync());
     }
-
-    private record Body(string? Text, string? Other);
 
     [Fact]
     public async Task Garbage_in_the_address_is_a_400_or_404_never_a_500_with_the_production_binding_setting()

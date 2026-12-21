@@ -110,7 +110,7 @@ export default function AdminPropertyEdit({ loaderData: { options, detail: p }, 
           <PropertyDetailsFields areas={options.areas} d={p?.form} errors={errors} type={type} onType={setType} kind={kind} onKind={setKind} />
           <PropertyContactFields d={p?.form} errors={errors} kind={kind} />
           <label className="field">
-            <ImagePicker name="images" max={options.maxImages} error={errors?.images} label="إضافة صور" />
+            <ImagePicker name="images" max={options.maxImages} maxMegabytes={options.maxImageMegabytes} error={errors?.images} label="إضافة صور" />
           </label>
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
             <label className="field">

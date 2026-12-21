@@ -650,3 +650,16 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** Stripped characters are silently dropped (never visible to honest users). The old Razor pages (frozen, not deployed) do not use the cleaner. A photo can still be up to 50 million pixels (about 200 MB to decode), which is the existing limit and is protected by the submit rate limit.
 - **Revisit if:** A feature exports user data to a spreadsheet (then cells starting with = + - @ must be prefixed), shows user HTML (then a sanitiser is needed), or accepts new kinds of files.
 - **Learn more:** Glossary "SQL injection", "XSS", "Parameterised query", "Direction override"; \`tests/CityGuide.Tests/InjectionTests.cs\`, \`TextCleanTests.cs\`.
+
+## 055 – Photos are limited to 5 MB each, checked in the browser before the upload
+- **Date:** 2026-12-21
+- **Status:** Accepted
+- **Context:** The server already refused a photo over its limit (8 MB), but only after the whole file had been uploaded, which wastes a visitor's mobile data. Phone photos are usually 2–5 MB, and the server shrinks each one to a small WebP anyway, so a high limit buys nothing. The owner suggested 4–5 MB.
+- **Options considered:** A – 5 MB, checked in the form when the photos are picked, and again on the server / B – 4 MB / C – keep 8 MB.
+- **Decision:** A. \`Images:MaxBytes\` defaults to 5 MB (change it with \`Images__MaxBytes\` in \`.env.smarter\`). The form options carry the limit (\`maxImageMegabytes\`), and the photo picker checks every pick at once: too big, not an image, or too many photos give a clear message and the choice is emptied so it cannot be sent by mistake (\`frontend/app/lib/images.ts\`). The server check stays as the real protection.
+- **Why:** Faster feedback, no wasted uploads, and a smaller worst case per request (5 photos of at most 5 MB each).
+- **Trade-offs:** A few very large phone photos (some 50-megapixel cameras) need to be resized by the visitor first; the message says how big the file was.
+- **Revisit if:** Visitors often hit the limit (raise it, or resize the photo in the browser before sending).
+- **Learn more:** \`Services/ImageStore.cs\` (\`ImageOptions\`), \`tests/CityGuide.Tests/FormsApiTests.cs\`.
+
+(Also in this change: the "clean every JSON string" converter of decision 054 was replaced by a guard that refuses any request with a NUL character in its address, query or JSON body \`Api/NulGuard.cs\`, plus cleaning at the points that reach the database, because a global string converter broke the generated API description used for the frontend types.)

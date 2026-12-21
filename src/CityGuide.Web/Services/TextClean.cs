@@ -1,6 +1,4 @@
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace CityGuide.Web.Services;
 
@@ -98,13 +96,4 @@ public static class TextClean
         || c is >= '\u202A' and <= '\u202E'  // embedding / override: LRE RLE PDF LRO RLO
         || c is >= '\u2066' and <= '\u2069'  // isolates: LRI RLI FSI PDI
         || c == '\uFEFF';                    // zero-width no-break space / byte-order mark
-}
-
-/// <summary>Every text in a JSON request body is cleaned (<see cref="TextClean.Basic"/>) as it is read, whichever endpoint it is for.</summary>
-public sealed class CleanStringConverter : JsonConverter<string>
-{
-    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        reader.TokenType == JsonTokenType.Null ? null : TextClean.Basic(reader.GetString());
-
-    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
 }

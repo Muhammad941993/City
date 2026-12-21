@@ -325,6 +325,29 @@ public class FormsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Photos_are_limited_to_5_MB_each_and_the_forms_announce_the_limit()
+    {
+        await using var f = Create();
+        await EnablePropertiesAsync(f);
+        var c = Client(f);
+
+        Assert.Equal(5, (await Body(await c.GetAsync("/api/v1/forms/property"))).GetProperty("maxImageMegabytes").GetInt32());
+        Assert.Equal(5, (await Body(await c.GetAsync("/api/v1/forms/place"))).GetProperty("maxImageMegabytes").GetInt32());
+
+        // A 6 MB file is refused for its size (before it is even decoded)...
+        var tooBig = PropertyForm(f, withImage: false);
+        tooBig.Add(new ByteArrayContent(new byte[6 * 1024 * 1024]) { Headers = { ContentType = new("image/jpeg") } }, "images", "big.jpg");
+        var r = await c.PostAsync("/api/v1/properties", tooBig);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("5", (await Body(r)).GetProperty("fields").GetProperty("images").GetString());
+
+        // ...and an ordinary photo is fine.
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/v1/properties", PropertyForm(f))).StatusCode);
+        using var scope = f.Services.CreateScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AppDbContext>().Properties.CountAsync());
+    }
+
+    [Fact]
     public async Task A_file_that_is_not_an_image_is_refused()
     {
         await using var f = Create();

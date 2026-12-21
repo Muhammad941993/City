@@ -22,10 +22,10 @@ public record PlaceFormData(
     bool Is24Hours, string? OpensAt, string? ClosesAt, string? WeeklyDayOff);
 
 /// <summary>Everything the add-place form needs to draw its pickers.</summary>
-public record PlaceFormOptions(List<CategoryItem> Categories, List<AreaItem> Areas, bool ImagesEnabled, int MaxImages);
+public record PlaceFormOptions(List<CategoryItem> Categories, List<AreaItem> Areas, bool ImagesEnabled, int MaxImages, int MaxImageMegabytes);
 
 /// <summary>Everything the add-property form needs to draw its pickers.</summary>
-public record PropertyFormOptions(List<AreaItem> Areas, int MaxImages, int DefaultDays);
+public record PropertyFormOptions(List<AreaItem> Areas, int MaxImages, int DefaultDays, int MaxImageMegabytes);
 
 /// <summary>
 /// The public forms as JSON/multipart endpoints (decision 034): reports, add place (or a correction), add property.
@@ -98,7 +98,7 @@ public static class FormsApi
             p.WeeklyDayOff?.ToString()));
     }
 
-    private static async Task<PlaceFormOptions> PlaceOptions(AppDbContext db, FeatureService features)
+    private static async Task<PlaceFormOptions> PlaceOptions(AppDbContext db, FeatureService features, IOptions<ImageOptions> images)
     {
         var all = await db.Categories.AsNoTracking().ToListAsync();
         var top = all.Where(c => c.ParentId == null).OrderBy(c => c.SortOrder)
@@ -108,14 +108,17 @@ public static class FormsApi
                     .Select(s => new SubCategoryItem(s.Id, s.Name, s.Slug)).ToList(),
             }).ToList();
         return new PlaceFormOptions(top, (await db.AreasAsync()).Select(ApiMapper.Area).ToList(),
-            features.IsEnabled(Features.Images), Uploads.MaxPlaceImages);
+            features.IsEnabled(Features.Images), Uploads.MaxPlaceImages, Megabytes(images.Value));
     }
 
-    private static async Task<Results<Ok<PropertyFormOptions>, NotFound>> PropertyOptions(AppDbContext db, FeatureService features, IOptions<SiteOptions> site)
+    /// <summary>The photo size limit in whole megabytes (rounded up), so the form can refuse a too-big photo before it is uploaded.</summary>
+    private static int Megabytes(ImageOptions o) => (int)Math.Ceiling(o.MaxBytes / (1024.0 * 1024.0));
+
+    private static async Task<Results<Ok<PropertyFormOptions>, NotFound>> PropertyOptions(AppDbContext db, FeatureService features, IOptions<SiteOptions> site, IOptions<ImageOptions> images)
     {
         if (!features.IsEnabled(Features.Properties))
             return TypedResults.NotFound();
-        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), site.Value.MaxPropertyPhotos, site.Value.DefaultPropertyDays));
+        return TypedResults.Ok(new PropertyFormOptions((await db.AreasAsync()).Select(ApiMapper.Area).ToList(), site.Value.MaxPropertyPhotos, site.Value.DefaultPropertyDays, Megabytes(images.Value)));
     }
 
     // ---------- add place / property ----------

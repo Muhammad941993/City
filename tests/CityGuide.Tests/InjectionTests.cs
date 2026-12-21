@@ -429,6 +429,7 @@ public class InjectionTests
         {
             var r = await c.PostAsJsonAsync("/api/v1/admin/login", new { email = payload, password = payload });
             NoServerError(r, "login");
+            if (r.StatusCode == HttpStatusCode.BadRequest) continue; // a NUL is turned away at the door
             Assert.NotEqual("ok", JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("status").GetString());
         }
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/v1/admin/queue")).StatusCode);

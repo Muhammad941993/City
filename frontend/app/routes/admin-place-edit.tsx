@@ -101,7 +101,7 @@ export default function AdminPlaceEdit({ loaderData: { options, detail: p }, act
           <PlaceFields options={options} c={p?.form} errors={errors} />
           {options.imagesEnabled && (
             <label className="field">
-              <ImagePicker name="images" max={options.maxImages} error={errors?.images} label="إضافة صور" />
+              <ImagePicker name="images" max={options.maxImages} maxMegabytes={options.maxImageMegabytes} error={errors?.images} label="إضافة صور" />
             </label>
           )}
           <button className="btn btn-primary" type="submit" name="intent" value="save" disabled={busy}>

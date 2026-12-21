@@ -24,7 +24,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock, Adm
     {
         var p = await db.Properties.FindAsync(id);
         if (p is null) return false;
-        ListingRules.Reject(p, reason, clock.UtcNow);
+        ListingRules.Reject(p, TextClean.Line(reason), clock.UtcNow);
         await db.SaveChangesAsync();
         await log.WriteAsync("property.reject", "Property", id, $"رفض «{p.Title}»" + Why(reason));
         return true;

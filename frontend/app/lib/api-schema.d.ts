@@ -3832,6 +3832,8 @@ export interface components {
             imagesEnabled: boolean;
             /** Format: int32 */
             maxImages: number;
+            /** Format: int32 */
+            maxImageMegabytes: number;
         };
         PropertyCard: {
             /** Format: int32 */
@@ -3883,6 +3885,8 @@ export interface components {
             maxImages: number;
             /** Format: int32 */
             defaultDays: number;
+            /** Format: int32 */
+            maxImageMegabytes: number;
         };
         /** @enum {unknown} */
         PropertySort: "Newest" | "PriceAsc" | "PriceDesc" | null;

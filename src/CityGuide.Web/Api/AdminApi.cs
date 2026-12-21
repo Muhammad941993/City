@@ -90,7 +90,7 @@ public static class AdminApi
 
     private static async Task<Ok<LoginResult>> Login(LoginBody body, SignInManager<IdentityUser> signIn)
     {
-        var result = await signIn.PasswordSignInAsync(body.Email ?? "", body.Password ?? "", isPersistent: true, lockoutOnFailure: true);
+        var result = await signIn.PasswordSignInAsync(TextClean.Line(body.Email), body.Password ?? "", isPersistent: true, lockoutOnFailure: true);
         if (result.Succeeded)
             return TypedResults.Ok(new LoginResult("ok", null));
         if (result.RequiresTwoFactor)

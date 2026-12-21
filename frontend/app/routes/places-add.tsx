@@ -70,6 +70,7 @@ export default function PlacesAdd({ loaderData, actionData, matches }: Route.Com
                 <ImagePicker
                   name="images"
                   max={options.maxImages}
+                  maxMegabytes={options.maxImageMegabytes}
                   error={errors?.images}
                   label={
                     <>
