@@ -59,8 +59,18 @@ function Write-Step([string]$text) { Write-Host "`n==> $text" -ForegroundColor C
 function Write-Ok([string]$text) { Write-Host "OK  $text" -ForegroundColor Green }
 
 # Runs a program and stops the script when it fails (PowerShell does not do that by itself for .exe files).
+# Only the exit code decides: many tools (wrangler, npm) print harmless warnings on stderr, and in Windows PowerShell 5.1
+# that would count as an error under $ErrorActionPreference = 'Stop' and stop the script right there. So stderr lines are
+# turned into plain text and the preference is relaxed while the program runs.
 function Invoke-Checked([string]$what, [scriptblock]$command) {
-    & $command
+    $global:LASTEXITCODE = 0
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $command 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { $_ } } | Out-Host
+    } finally {
+        $ErrorActionPreference = $previous
+    }
     if ($LASTEXITCODE -ne 0) { throw "$what failed (exit code $LASTEXITCODE). Nothing after this step was done." }
 }
 
