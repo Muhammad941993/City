@@ -11,6 +11,7 @@ import { Turnstile } from "~/components/Turnstile";
 import { apiGet } from "~/lib/api";
 import { submitMultipart } from "~/lib/forms";
 import { pageMeta } from "~/lib/meta";
+import { isEgyptMobile, PHONE_MESSAGE } from "~/lib/phone";
 import type { PropertyFormOptions } from "~/lib/types";
 
 export const handle: RouteHandle = { nav: "add" };
@@ -37,27 +38,83 @@ const STEPS = 3;
 export default function PropertiesAdd({ loaderData: options, actionData, matches }: Route.ComponentProps) {
   const site = matches[0].loaderData.site;
   const busy = useNavigation().state === "submitting";
-  const errors = actionData?.fields;
+  const apiErrors = actionData?.fields;
   const form = useRef<HTMLFormElement>(null);
+  // Problems found in the browser before anything is sent; the API's own answer (if any) shows too.
+  const [local, setLocal] = useState<Record<string, string>>({});
+  const errors = { ...local, ...apiErrors };
   const [type, setType] = useState("");
   const [kind, setKind] = useState("Offer");
   const [step, setStep] = useState(0);
-  const [seenErrors, setSeenErrors] = useState(errors);
+  const [seenErrors, setSeenErrors] = useState(apiErrors);
 
   // A new refusal from the API: go to the first step that has a message.
-  if (errors !== seenErrors) {
-    setSeenErrors(errors);
-    if (errors) setStep(Math.min(...Object.keys(errors).map((k) => STEP_OF[k] ?? 0)));
+  if (apiErrors !== seenErrors) {
+    setSeenErrors(apiErrors);
+    setLocal({});
+    if (apiErrors) setStep(Math.min(...Object.keys(apiErrors).map((k) => STEP_OF[k] ?? 0)));
   }
 
-  /** The browser's own checks (required, number ranges) for the visible step before moving on. */
-  function next() {
-    const fields = form.current?.querySelectorAll<HTMLElement>(`[data-step="${step}"] input, [data-step="${step}"] select, [data-step="${step}"] textarea`);
-    for (const el of Array.from(fields ?? [])) {
-      const f = el as HTMLInputElement;
-      if (f.offsetParent !== null && !f.checkValidity()) return f.reportValidity();
+  /**
+   * The first problem on one step, or null: the browser's own checks (required, number ranges) plus what it cannot see by
+   * itself: a photo for an offer (a wanted listing may skip photos), a real name, and a valid mobile number (11 digits, the same rule as the API).
+   * Returns where the problem is and the message; `field` is set when the browser can show its own bubble on it.
+   */
+  type Problem = { field?: HTMLInputElement; messages: Record<string, string> };
+  function problemOn(s: number): Problem | null {
+    const root = form.current?.querySelector<HTMLElement>(`[data-step="${s}"]`);
+    if (!root) return null;
+    const messages: Record<string, string> = {};
+    let first: HTMLInputElement | undefined;
+    for (const el of Array.from(root.querySelectorAll<HTMLInputElement>("input, select, textarea"))) {
+      if (el.disabled || el.type === "file") continue;
+      const hidden = el.closest("[hidden]"); // e.g. rooms and floor of a land plot (the step itself is not counted)
+      if (hidden && hidden !== root) continue;
+      // Name and phone are both reported at once; any other field is left to the browser's own bubble.
+      if (el.name === "advertiserName" && el.value.trim() === "") {
+        messages[el.name] = "اكتب اسمك";
+        first ??= el;
+      } else if (el.name === "advertiserPhone" && !isEgyptMobile(el.value)) {
+        messages[el.name] = el.value.trim() === "" ? "اكتب رقم موبايلك" : PHONE_MESSAGE;
+        first ??= el;
+      } else if (!el.checkValidity() && Object.keys(messages).length === 0) {
+        return { field: el, messages };
+      }
     }
+    const photos = root.querySelector<HTMLInputElement>('input[type="file"]');
+    if (photos && kind !== "Wanted" && (photos.files?.length ?? 0) === 0) messages.images = "ضيف صورة واحدة على الأقل.";
+    return Object.keys(messages).length > 0 ? { field: first, messages } : null;
+  }
+
+  /** Shows a problem: the message under its field and the browser's bubble when it has one. */
+  function show(p: Problem) {
+    setLocal(p.messages);
+    if (Object.keys(p.messages).length === 0) p.field?.reportValidity();
+    else p.field?.focus();
+  }
+
+  function next() {
+    const p = problemOn(step);
+    if (p) return show(p);
+    setLocal({});
     setStep(step + 1);
+  }
+
+  /** Nothing is sent until every step is complete; Enter in an early step only moves on. */
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (step < STEPS - 1) {
+      e.preventDefault();
+      return next();
+    }
+    for (let s = 0; s < STEPS; s++) {
+      const p = problemOn(s);
+      if (p) {
+        e.preventDefault();
+        setStep(s);
+        // The step must be on screen before the browser can point at a field in it.
+        return void setTimeout(() => show(p), 0);
+      }
+    }
   }
 
   return (
@@ -69,7 +126,7 @@ export default function PropertiesAdd({ loaderData: options, actionData, matches
         <h1>أضف عقارك</h1>
       </div>
 
-      <Form method="post" encType="multipart/form-data" className="card pad stack" ref={form} noValidate>
+      <Form method="post" encType="multipart/form-data" className="card pad stack" ref={form} noValidate onSubmit={onSubmit}>
         <div className="stack">
           <div className="muted small">
             الخطوة {step + 1} من {STEPS}

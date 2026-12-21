@@ -243,6 +243,47 @@ public class FormsApiTests : IDisposable
         Assert.Equal(1_450_000m, saved.Price);
     }
 
+    [Theory]
+    [InlineData("Offer", true)]
+    [InlineData("Wanted", false)]
+    public async Task A_property_without_a_name_or_phone_is_refused_for_offers_and_wanted_alike(string kind, bool withPhoto)
+    {
+        await using var f = Create();
+        await EnablePropertiesAsync(f);
+        var c = Client(f);
+
+        // Empty or blank name, missing phone: refused, with the field named, and nothing saved.
+        foreach (var (name, phone, field) in new[] { ("", "01012345678", "advertiserName"), ("   ", "01012345678", "advertiserName"), ("أحمد", "", "advertiserPhone") })
+        {
+            var r = await c.PostAsync("/api/v1/properties", WithName(f, kind, withPhoto, name, phone));
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.True((await Body(r)).GetProperty("fields").TryGetProperty(field, out _), field);
+        }
+
+        using var scope = f.Services.CreateScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<AppDbContext>().Properties);
+    }
+
+    private static MultipartFormDataContent WithName(WebApplicationFactory<Program> f, string kind, bool withPhoto, string name, string phone)
+    {
+        using var scope = f.Services.CreateScope();
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(kind), "kind" },
+            { new StringContent("Sale"), "purpose" },
+            { new StringContent("Apartment"), "type" },
+            { new StringContent("1450000"), "price" },
+            { new StringContent("140"), "size" },
+            { new StringContent(scope.ServiceProvider.GetRequiredService<AppDbContext>().Areas.First().Id.ToString()), "areaId" },
+            { new StringContent(name), "advertiserName" },
+            { new StringContent(phone), "advertiserPhone" },
+            { new StringContent("Owner"), "advertiserType" },
+        };
+        if (withPhoto)
+            form.Add(new ByteArrayContent(Png()) { Headers = { ContentType = new("image/png") } }, "images", "a.png");
+        return form;
+    }
+
     [Fact]
     public async Task Someone_looking_for_a_property_needs_no_photo_but_an_offer_still_does()
     {
