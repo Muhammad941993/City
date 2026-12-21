@@ -28,6 +28,7 @@ public class AdminLog(AppDbContext db, IHttpContextAccessor http, CityClock cloc
         ["property.reject"] = "رفض عقار",
         ["property.close"] = "إغلاق عقار (اتباع/اتأجر)",
         ["property.delete"] = "حذف عقار",
+        ["property.auto_delete"] = "حذف تلقائي لعقار انتهت مدته",
         ["property.flag"] = "تغيير علامة عقار",
         ["import.add"] = "استيراد أماكن",
         ["import.undo"] = "تراجع عن استيراد",

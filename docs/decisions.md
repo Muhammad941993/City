@@ -617,3 +617,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** The `r2.dev` address is meant for light use and Cloudflare may rate-limit it; for a busy site, put the bucket on a domain of your own (change `R2__PublicBaseUrl` and redeploy). The access key lives in `.env.smarter` and the server's `web.config`. A card must be on file at Cloudflare to enable R2. Only the request shape is tested without a network, so the first live upload is the real check.
 - **Revisit if:** Traffic grows past what `r2.dev` allows, or photos should be private.
 - **Learn more:** `deploy/env.smarter.example`, `Services/R2ImageFiles.cs`; decision 050.
+
+## 052 – Properties have an admin-set time; when it ends they are deleted with their photos
+- **Date:** 2026-12-21
+- **Status:** Asked user
+- **Context:** Properties were published for a fixed 30 days and then only hidden ("expired"). The owner wants short, admin-controlled listings and no leftovers: when the time ends, the property and its photos should go, so the database and the R2 bucket stay small.
+- **Options considered:** A – an `AutoDelete` flag per property (default on): delete at the end / B – hide first, delete a week later / C – the advertiser picks the duration.
+- **Decision:** A. The admin picks the days on approve/renew or when editing (default 14, range 1–365, the default itself editable in the admin settings). Advertisers choose nothing. A cleanup job (`ListingCleanup`, started by `ExpiryService` every 12 hours, `Listings:CleanupEveryHours`) deletes ended properties with `AutoDelete = true`: photos first, then the row, one admin-log line each. With the flag off the property is only marked "Expired". If a photo cannot be removed (R2 unreachable) the property stays and the next run retries, so no photo is orphaned. The number of photos per property is also an admin setting (default 5, 1–10). Places are not affected.
+- **Why:** Matches the owner's wish for no hiding step and no manual cleanup, while the flag keeps a way to keep a listing.
+- **Trade-offs:** Deletion is permanent, with no recycle bin: run `deploy/backup-database.ps1` before relying on it. An ended property can exist up to 12 hours after its end time, but public pages already hide it (`WherePubliclyVisible`). Closed (sold/rented) properties are not touched by the job.
+- **Revisit if:** Someone loses a listing by mistake (add a grace period), or sold listings should also be cleaned.
+- **Learn more:** `Services/ListingCleanup.cs`, `Domain/ListingRules.cs`, `tests/CityGuide.Tests/ListingCleanupTests.cs`.

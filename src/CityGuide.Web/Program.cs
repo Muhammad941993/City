@@ -150,6 +150,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AdminLog>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<Turnstile>();
+builder.Services.Configure<ListingJobOptions>(builder.Configuration.GetSection("Listings"));
+builder.Services.AddScoped<ListingCleanup>();
 builder.Services.AddHostedService<ExpiryService>();
 
 // Behind nginx on a Linux server, nginx sets X-Forwarded-For and the app believes it. On SmarterASP.NET (IIS, decision 041)

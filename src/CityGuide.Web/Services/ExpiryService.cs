@@ -1,30 +1,29 @@
-using CityGuide.Web.Data;
-using CityGuide.Web.Domain;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CityGuide.Web.Services;
 
-/// <summary>Hourly job that hides property listings once their 30-day period ends.</summary>
-public class ExpiryService(IServiceProvider services, ILogger<ExpiryService> logger) : BackgroundService
+/// <summary>Settings of the cleanup job, section "Listings".</summary>
+public class ListingJobOptions
+{
+    /// <summary>How often the cleanup runs. Visitors never see an ended property anyway (public queries hide it), so twice a day is enough.</summary>
+    public int CleanupEveryHours { get; set; } = 12;
+}
+
+/// <summary>Background job that deletes (or marks expired) properties whose time has ended, see <see cref="ListingCleanup"/>.</summary>
+public class ExpiryService(IServiceProvider services, IOptions<ListingJobOptions> options, ILogger<ExpiryService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(Math.Max(1, options.Value.CleanupEveryHours)));
         do
         {
             try
             {
                 using var scope = services.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var now = DateTime.UtcNow;
-                var due = await db.Properties
-                    .Where(p => p.Status == ListingStatus.Published && p.ExpiresAt != null && p.ExpiresAt <= now)
-                    .ToListAsync(stoppingToken);
-                if (ListingRules.ExpireDue(due, now) > 0)
-                {
-                    await db.SaveChangesAsync(stoppingToken);
-                    logger.LogInformation("Expired {Count} property listings", due.Count);
-                }
+                var result = await scope.ServiceProvider.GetRequiredService<ListingCleanup>().RunAsync(DateTime.UtcNow, stoppingToken);
+                if (result.Deleted + result.Expired + result.Failed > 0)
+                    logger.LogInformation("Listing cleanup: {Deleted} deleted, {Expired} marked expired, {Failed} kept (photos not removed)",
+                        result.Deleted, result.Expired, result.Failed);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
