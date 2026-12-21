@@ -61,7 +61,7 @@ public class SiteSettingsService(IServiceScopeFactory scopes, IOptions<SiteOptio
     /// <summary>Saves the city name. Returns an error message, or null when saved.</summary>
     public async Task<string?> SetCityNameAsync(string? name)
     {
-        name = name?.Trim();
+        name = TextClean.Line(name);
         if (string.IsNullOrEmpty(name))
             return "اكتب اسم المدينة.";
         if (name.Length > CityNameMaxLength)

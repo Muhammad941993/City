@@ -120,6 +120,8 @@ builder.Services.AddScoped<ApiMapper>();
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+    // Every text in a request body is cleaned of NUL, control and direction-override characters as it is read (decision 054).
+    o.SerializerOptions.Converters.Add(new CleanStringConverter());
     o.SerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All);
     // Numbers are always JSON numbers (the web default also accepts "12"), so the generated TypeScript types say `number`.
     o.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
@@ -175,6 +177,17 @@ var app = builder.Build();
 if (trustForwarded)
     app.UseForwardedHeaders();
 // CORS first: preflight (OPTIONS) answers must not meet the gate, and refusals still carry the CORS headers.
+// A NUL character in the address or the query string can only be an attack (the database refuses it): turned away at the door.
+app.Use(async (ctx, next) =>
+{
+    if ((ctx.Request.Path.HasValue && ctx.Request.Path.Value!.Contains('\0')) ||
+        (ctx.Request.QueryString.HasValue && ctx.Request.QueryString.Value!.Contains("%00", StringComparison.OrdinalIgnoreCase)))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    await next();
+});
 app.UseCors();
 app.UseMiddleware<OriginGuard>();
 app.UseMiddleware<SecurityHeadersMiddleware>();

@@ -30,7 +30,7 @@ public class SuggestionService(AppDbContext db)
     /// <summary>Saves a new, hidden suggestion. Returns an error message, or null when saved.</summary>
     public async Task<string?> AddAsync(string? text)
     {
-        text = text?.Trim();
+        text = TextClean.Block(text);
         if (string.IsNullOrEmpty(text) || text.Length < Suggestion.MinLength)
             return $"اكتب الاقتراح (على الأقل {Suggestion.MinLength} حروف).";
         if (text.Length > Suggestion.MaxLength)

@@ -60,6 +60,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** The character separating cells in a CSV: `,` `;` or a tab. Excel picks it from the computer's regional settings, so Egyptian and European machines often produce `;`.
 **In this project:** `PlaceImport` reads the header line and picks the most common of the three.
 
+### Direction override (bidi) characters
+**What it is:** Invisible characters (like U+202E) that force text to display right-to-left or left-to-right, so "txt.exe" can be made to look like "exe.txt". They have no use in names or descriptions.
+**In this project:** `TextClean` removes them from everything typed (decision 054).
+
 ### DTO (data transfer object)
 **What it is:** A small class or record that only describes what an API sends, separate from the database entity, so private fields never leak and the database can change without breaking clients.
 **In this project:** `Api/ApiModels.cs` (`PlaceCard`, `PropertyDetail`, ...) (decision 027).
@@ -172,6 +176,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** Code that runs before and after every Razor Page handler, so one rule can apply to many pages at once.
 **In this project:** `FeaturePageFilter` returns 404 for pages of a switched-off feature (decision 003).
 
+### Parameterised query
+**What it is:** A database command where the values travel separately from the SQL text, so a value like `'; DROP TABLE x; --` is only ever data and can never change the command.
+**In this project:** Entity Framework Core sends every value this way; the code has no hand-written SQL (decision 054).
+
 ### Pass-through (proxy)
 **What it is:** When a server receives a request it does not handle itself, asks another server for the answer, and hands that answer back unchanged. The visitor only ever sees the first server's address.
 **In this project:** The Worker forwards `/uploads/...`, `/site.webmanifest`, `/robots.txt` and `/sitemap.xml` to the .NET app (decision 033).
@@ -224,6 +232,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** The site is a set of plain files; the browser downloads the code and then loads each page's data itself, instead of a server building each page.
 **In this project:** React Router with `ssr: false` (`frontend/react-router.config.ts`), routes use `clientLoader`/`clientAction` (decision 047).
 
+### SQL injection
+**What it is:** An attack where text typed into a field is treated as part of a database command, letting the attacker read or change other data.
+**In this project:** Not possible through our code, because of parameterised queries; `InjectionTests` checks it with real attack strings.
+
 ### SSR (server-side rendering)
 **What it is:** The full HTML page is built before it reaches the browser, so visitors and Google see content immediately. Razor Pages does this on our server; frameworks like React Router or Astro can do it on Cloudflare instead.
 **In this project:** The current site is SSR (Razor Pages); the separate-frontend plan would move SSR to Cloudflare Workers.
@@ -275,3 +287,7 @@ Terms used in this project, explained simply. Alphabetical.
 ### X-Forwarded-For
 **What it is:** A request header in which a proxy (nginx, Cloudflare) writes the visitor's real IP address. Anyone can send it too, so an app must only believe it when a trusted proxy in front sets it.
 **In this project:** Believed behind nginx; ignored on SmarterASP.NET (`ReverseProxy:TrustForwardedHeaders=false`, decision 041). The browser calls the API directly now, so the connection address is used (decisions 048).
+
+### XSS (cross-site scripting)
+**What it is:** An attack where text typed into a field is shown on a page as real HTML or script, so it runs in other visitors' browsers (stealing logins, for example).
+**In this project:** React shows all text as text; the API's JSON escapes `<`; the page's Content-Security-Policy also blocks scripts that are not ours (decisions 047, 054).

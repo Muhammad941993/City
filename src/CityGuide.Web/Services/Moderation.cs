@@ -51,7 +51,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock, Adm
         await log.WriteAsync("property.delete", "Property", id, $"حذف «{title}»");
     }
 
-    private static string Why(string? reason) => string.IsNullOrWhiteSpace(reason) ? "" : $" — السبب: {reason.Trim()}";
+    private static string Why(string? reason) => string.IsNullOrWhiteSpace(reason) ? "" : $" — السبب: {TextClean.Line(reason)}";
 
     /// <summary>
     /// Publishes a new place, or — for a suggested correction — copies the suggestion onto the
@@ -122,7 +122,7 @@ public class Moderation(AppDbContext db, ImageStore images, CityClock clock, Adm
         else
         {
             p.Status = ListingStatus.Rejected;
-            p.RejectionReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            p.RejectionReason = TextClean.Line(reason) is { Length: > 0 } cleaned ? cleaned : null;
             p.UpdatedAt = clock.UtcNow;
         }
         await db.SaveChangesAsync();

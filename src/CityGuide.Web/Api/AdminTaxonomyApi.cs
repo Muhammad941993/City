@@ -62,7 +62,7 @@ public static partial class AdminTaxonomyApi
 
     private static async Task<Results<Ok<ActionMessage>, BadRequest<ActionMessage>>> AddArea(AreaBody body, AppDbContext db)
     {
-        var name = body.Name?.Trim() ?? "";
+        var name = TextClean.Line(body.Name);
         if (name.Length is 0 or > 100) return Fail("اكتب اسم المنطقة.");
         if (await db.Areas.AnyAsync(a => a.Name == name)) return Fail("المنطقة دي موجودة.");
         var order = await db.Areas.Select(a => (int?)a.SortOrder).MaxAsync() ?? -1;
@@ -75,7 +75,7 @@ public static partial class AdminTaxonomyApi
     {
         var a = await db.Areas.FindAsync(id);
         if (a is null) return TypedResults.NotFound();
-        var name = body.Name?.Trim() ?? "";
+        var name = TextClean.Line(body.Name);
         if (name.Length is 0 or > 100) return Fail("اكتب اسم المنطقة.");
         if (await db.Areas.AnyAsync(x => x.Name == name && x.Id != id)) return Fail("الاسم ده مستخدم.");
         a.Name = name;
@@ -97,7 +97,7 @@ public static partial class AdminTaxonomyApi
 
     private static async Task<Results<Ok<ActionMessage>, BadRequest<ActionMessage>>> AddCategory(CategoryBody body, AppDbContext db)
     {
-        var name = body.Name?.Trim() ?? "";
+        var name = TextClean.Line(body.Name);
         if (name.Length is 0 or > 100) return Fail("اكتب اسم التصنيف.");
 
         string slug;
@@ -128,7 +128,7 @@ public static partial class AdminTaxonomyApi
     {
         var c = await db.Categories.FindAsync(id);
         if (c is null) return TypedResults.NotFound();
-        var name = body.Name?.Trim() ?? "";
+        var name = TextClean.Line(body.Name);
         if (name.Length is 0 or > 100) return Fail("اكتب اسم التصنيف.");
         c.Name = name;
         c.SortOrder = body.SortOrder;

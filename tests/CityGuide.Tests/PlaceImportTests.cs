@@ -71,7 +71,7 @@ public class PlaceImportTests : IDisposable
     {
         var p = await Analyze(Row(address: "\"شارع الجمهورية، بجوار البنك\r\nالدور الثاني\""));
         var v = Assert.Single(p.Valid);
-        Assert.Equal("شارع الجمهورية، بجوار البنك\r\nالدور الثاني", v.Address);
+        Assert.Equal("شارع الجمهورية، بجوار البنك\nالدور الثاني", v.Address); // the line break stays (CR LF is stored as LF)
     }
 
     [Fact]

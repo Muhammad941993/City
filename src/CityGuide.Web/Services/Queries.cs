@@ -33,7 +33,15 @@ public static class Queries
         db.Categories.AsNoTracking().Where(c => c.ParentId == null).OrderBy(c => c.SortOrder).ToListAsync();
 
     /// <summary>Splits a search string into words, ignoring very short ones.</summary>
-    public static string[] Terms(string? q) =>
-        (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    /// <summary>Longest search text and longest single word that are used; a longer one is cut (a huge word would make the database scan for nothing).</summary>
+    public const int MaxSearchLength = 200, MaxTermLength = 50;
+
+    public static string[] Terms(string? q)
+    {
+        var text = TextClean.Line(q);
+        if (text.Length > MaxSearchLength) text = text[..MaxSearchLength];
+        return text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.Length > MaxTermLength ? t[..MaxTermLength] : t)
             .Where(t => t.Length >= 2).Take(5).ToArray();
+    }
 }

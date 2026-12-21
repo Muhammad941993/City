@@ -75,7 +75,7 @@ public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images, Ad
 
     private record RawRow(int Line, Dictionary<string, string> Cells)
     {
-        public string Get(string column) => Cells.TryGetValue(HeaderKey(column), out var v) ? v.Trim() : "";
+        public string Get(string column) => Cells.TryGetValue(HeaderKey(column), out var v) ? TextClean.Block(v) : "";
     }
 
     private static char DetectDelimiter(string text)
@@ -160,7 +160,7 @@ public class PlaceImport(AppDbContext db, CityClock clock, ImageStore images, Ad
 
         foreach (var r in rows)
         {
-            var name = r.Get("name");
+            var name = TextClean.Line(r.Get("name")); // a name is one line; an address or description may keep its line breaks
             string? Fail(string reason) { preview.Errors.Add(new ImportIssue(r.Line, name, reason)); return null; }
 
             if (name.Length == 0) { Fail("الاسم فاضي"); continue; }

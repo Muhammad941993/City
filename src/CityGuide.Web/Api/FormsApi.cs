@@ -56,7 +56,7 @@ public static class FormsApi
     {
         if (!await db.PublicPlaces().AnyAsync(p => p.Id == id))
             return TypedResults.NotFound();
-        var text = body.Message?.Trim() ?? "";
+        var text = TextClean.Block(body.Message);
         if (text.Length == 0 && !body.Removal)
             return Refuse("اكتب إيه الغلط.");
         if (!await captcha.VerifyTokenAsync(body.TurnstileToken, ctx.Connection.RemoteIpAddress))
@@ -74,7 +74,7 @@ public static class FormsApi
     {
         if (!features.IsEnabled(Features.Properties) || !await db.Properties.WherePubliclyVisible(clock.UtcNow).AnyAsync(p => p.Id == id))
             return TypedResults.NotFound();
-        var text = body.Message?.Trim() ?? "";
+        var text = TextClean.Block(body.Message);
         if (text.Length == 0)
             return Refuse("اكتب إيه المشكلة.");
         if (!await captcha.VerifyTokenAsync(body.TurnstileToken, ctx.Connection.RemoteIpAddress))
@@ -206,7 +206,7 @@ public static class FormsApi
             WhatsApp = Text(form, "whatsApp"),
             Address = Text(form, "address"),
             MapUrl = Text(form, "mapUrl"),
-            Description = Text(form, "description"),
+            Description = Block(form, "description"),
             Is24Hours = Bool(form, "is24Hours"),
             OpensAt = Time(form, "opensAt"),
             ClosesAt = Time(form, "closesAt"),
@@ -231,7 +231,7 @@ public static class FormsApi
             Bathrooms = Int(form, "bathrooms"),
             Floor = Int(form, "floor"),
             Finishing = Enum.TryParse<FinishingType>(Text(form, "finishing"), out var fin) && Enum.IsDefined(fin) ? fin : null,
-            Description = Text(form, "description"),
+            Description = Block(form, "description"),
             MapUrl = Text(form, "mapUrl"),
             AdvertiserName = Text(form, "advertiserName") ?? "",
             AdvertiserPhone = Text(form, "advertiserPhone") ?? "",
@@ -255,7 +255,11 @@ public static class FormsApi
         catch (Exception e) when (e is InvalidDataException or BadHttpRequestException or IOException) { return null; }
     }
 
-    internal static string? Text(IFormCollection f, string key) => f.TryGetValue(key, out var v) && v.ToString().Trim() is { Length: > 0 } s ? s : null;
+    /// <summary>One line of text (name, address, phone, enum names): cleaned of control characters, line breaks turned into spaces, null when empty.</summary>
+    internal static string? Text(IFormCollection f, string key) => f.TryGetValue(key, out var v) && TextClean.Line(v.ToString()) is { Length: > 0 } s ? s : null;
+
+    /// <summary>A longer text (description): cleaned of control characters but line breaks are kept.</summary>
+    internal static string? Block(IFormCollection f, string key) => f.TryGetValue(key, out var v) && TextClean.Block(v.ToString()) is { Length: > 0 } s ? s : null;
     internal static int? Int(IFormCollection f, string key) => int.TryParse(Text(f, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
     internal static decimal? Decimal(IFormCollection f, string key) => decimal.TryParse(Text(f, key), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null;
     internal static bool Bool(IFormCollection f, string key) => Text(f, key) is "true" or "on" or "1";
