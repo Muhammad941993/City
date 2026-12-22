@@ -38,7 +38,11 @@ function headingOf(q: URLSearchParams, areas: AreaItem[]) {
   const wanted = q.get("kind") === "Wanted";
   const type = PROPERTY_TYPES[q.get("type") ?? ""];
   const area = areas.find((a) => String(a.id) === q.get("area"))?.name;
-  const base = wanted ? `مطلوب ${type ?? "عقار"} ${rent ? "للإيجار" : "للشراء"}` : `${type ?? "عقارات"} ${rent ? "للإيجار" : "للبيع"}`;
+  const base = wanted
+    ? `مطلوب ${type ?? "عقار"} ${rent ? "للإيجار" : "للشراء"}`
+    : q.get("kind") === "Offer"
+      ? `${type ?? "عقارات"} ${rent ? "للإيجار" : "للبيع"}`
+      : `${type ?? "عقارات"} ${rent ? "للإيجار" : "للبيع"} (معروض ومطلوب)`;
   return base + (area ? ` في ${area}` : "");
 }
 
@@ -128,7 +132,8 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
             <label className="field">
               عايز تشوف إيه؟
               <select className="input" name="kind" defaultValue={q.get("kind") ?? ""}>
-                <option value="">عقارات معروضة</option>
+                <option value="">الكل (معروض ومطلوب)</option>
+                <option value="Offer">عقارات معروضة</option>
                 <option value="Wanted">مطلوب (ناس بتدوّر على عقار)</option>
               </select>
             </label>
@@ -219,7 +224,7 @@ export default function Properties({ loaderData: { list, areas } }: Route.Compon
 
         <section className="stack" aria-live="polite">
           <div className="muted">
-            لقينا <b style={{ color: "var(--text)" }}>{list.total}</b> {wanted ? "طلب" : "عقار"}
+            لقينا <b style={{ color: "var(--text)" }}>{list.total}</b> {wanted ? "طلب" : q.get("kind") === "Offer" ? "عقار" : "إعلان"}
           </div>
           {list.items.length === 0 ? (
             <div className="card empty">{wanted ? "مفيش طلبات بالمواصفات دي. جرب تغيّر الفلاتر." : "مفيش عقارات بالمواصفات دي. جرب تغيّر الفلاتر."}</div>

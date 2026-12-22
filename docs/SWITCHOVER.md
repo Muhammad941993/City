@@ -16,7 +16,9 @@
 > 3. **Pages:** `.\deploy\deploy-frontend.ps1`: type check, tests, build (the API address is baked in), upload, smoke test
 >    (pages files, then the API as a browser sees it: CORS, refused foreign POST, rate limit with `--rate`).
 > 4. Turnstile → Hostnames: add `cityguide-web.pages.dev`.
-> 5. When it works, **delete the old Worker** `cityguide-frontend` in the Cloudflare dashboard (Workers & Pages).
+> 5. `Frontend__ApiOnly=true` (set on 2026-12-22, decision 058): the API host answers only the API; the old pages and their
+>    `/admin/login` answer 404. The admin is only at the Pages address. The smoke test checks it.
+> 6. When it works, **delete the old Worker** `cityguide-frontend` in the Cloudflare dashboard (Workers & Pages).
 >
 > Known limits: admin login does **not** work in Safari/iPhone until the site has its own domain (cross-site cookies are blocked
 > there; Chrome and Edge work). Check once after the first deploy that two different networks get separate rate-limit buckets

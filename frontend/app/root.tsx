@@ -12,10 +12,14 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { InstallHelpDialog } from "./components/Install";
+import { LoadingBar } from "./components/LoadingBar";
 import { BottomNav, SiteFooter, SiteHeader } from "./components/SiteChrome";
 import { apiGet } from "./lib/api";
 import { createSiteCache, needsFreshSiteInfo } from "./lib/site-cache";
 import type { SiteInfo } from "./lib/types";
+import font400 from "@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2?url";
+import font700 from "@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2?url";
 import siteCss from "./styles/site.css?url";
 
 /** Each route may export `handle = { nav: "home" }` to mark its menu item as the current page. */
@@ -42,9 +46,9 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.ico", sizes: "any" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   { rel: "manifest", href: "/site.webmanifest" },
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-  { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" },
+  // Every page uses these two weights at once, so fetch them together with the styles instead of after them.
+  { rel: "preload", href: font400, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+  { rel: "preload", href: font700, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
   { rel: "stylesheet", href: siteCss },
 ];
 
@@ -71,10 +75,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body className={bodyClass}>
+        <LoadingBar />
         {data && <SiteHeader site={data.site} nav={nav} />}
         <main className="wrap">{children}</main>
         {data && <SiteFooter site={data.site} />}
         {data && <BottomNav site={data.site} nav={nav} />}
+        <InstallHelpDialog />
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -97,14 +103,15 @@ export default function App() {
   return <Outlet />;
 }
 
-/** "More" menus (<details class="more">) close when tapping elsewhere or pressing Escape (was in site.js). */
+/** "More" menus (<details class="more">) close when tapping elsewhere, choosing an item or pressing Escape (was in site.js). */
 function useCloseMoreMenus() {
   useEffect(() => {
     const closeAll = (except?: EventTarget | null) =>
       document.querySelectorAll("details.more[open]").forEach((d) => {
         if (!(except instanceof Node && d.contains(except))) d.removeAttribute("open");
       });
-    const onClick = (e: MouseEvent) => closeAll(e.target);
+    const onClick = (e: MouseEvent) =>
+      closeAll(e.target instanceof Element && e.target.closest(".more-menu a, .more-menu button") ? null : e.target);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeAll();
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);

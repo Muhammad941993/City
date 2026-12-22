@@ -3,6 +3,7 @@ import { Form, Link, useSearchParams } from "react-router";
 import { bottomNav, isTiered, navItems } from "~/lib/nav";
 import type { SiteInfo } from "~/lib/types";
 import { Icon } from "./Icon";
+import { InstallMenuItem, useCanInstall } from "./Install";
 
 type Props = { site: SiteInfo; nav: string | undefined };
 
@@ -11,6 +12,7 @@ const current = (nav: string | undefined, key: string) => (nav === key ? "page" 
 export function SiteHeader({ site, nav }: Props) {
   const items = navItems(site.features);
   const tiered = isTiered(items);
+  const canInstall = useCanInstall();
   const [params] = useSearchParams();
 
   return (
@@ -35,7 +37,8 @@ export function SiteHeader({ site, nav }: Props) {
           </label>
         </Form>
         <nav className="header-nav" aria-label="القائمة">
-          {/* Top menu: 2 items always; the next 2 only on wide screens ("tw"); everything else in the More menu. */}
+          {/* Top menu: 2 items always; the next 2 only on wide screens ("tw"); everything else in the More menu,
+              which also holds the install button. */}
           {items
             .filter((_, n) => n < 4 || !tiered)
             .map((i, n) => (
@@ -43,17 +46,18 @@ export function SiteHeader({ site, nav }: Props) {
                 {i.top}
               </Link>
             ))}
-          {tiered && (
-            <details className={`more${items.length > 4 ? "" : " more-narrow"}`}>
+          {(tiered || canInstall) && (
+            <details className={`more${items.length > 4 || canInstall ? "" : " more-narrow"}`}>
               <summary aria-current={items.slice(4).some((i) => i.key === nav) ? "page" : undefined}>
                 المزيد <Icon name="back" size={14} stroke={3} />
               </summary>
               <div className="more-menu">
-                {items.slice(2).map((i, n) => (
+                {(tiered ? items.slice(2) : []).map((i, n) => (
                   <Link key={i.key} to={i.href} className={n + 2 < 4 ? "mw" : undefined} aria-current={current(nav, i.key)}>
                     {i.top}
                   </Link>
                 ))}
+                {canInstall && <InstallMenuItem />}
               </div>
             </details>
           )}
@@ -86,8 +90,10 @@ export function SiteFooter({ site }: { site: SiteInfo }) {
 }
 
 export function BottomNav({ site, nav }: Props) {
-  const { visible, more } = bottomNav(navItems(site.features));
-  const tabs = visible.length + (more.length > 0 ? 1 : 0) + 1;
+  const canInstall = useCanInstall();
+  const { visible, more } = bottomNav(navItems(site.features), canInstall);
+  const hasMore = more.length > 0 || canInstall;
+  const tabs = visible.length + (hasMore ? 1 : 0) + 1;
   return (
     <nav className="bottom-nav" aria-label="التنقل" style={{ "--tabs": tabs } as React.CSSProperties}>
       {visible.map((i) => (
@@ -96,7 +102,7 @@ export function BottomNav({ site, nav }: Props) {
           {i.bottom}
         </Link>
       ))}
-      {more.length > 0 && (
+      {hasMore && (
         <details className="more">
           <summary aria-current={more.some((i) => i.key === nav) ? "page" : undefined}>
             <Icon name="grid" size={26} />
@@ -109,6 +115,7 @@ export function BottomNav({ site, nav }: Props) {
                 {i.top}
               </Link>
             ))}
+            {canInstall && <InstallMenuItem />}
           </div>
         </details>
       )}

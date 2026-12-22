@@ -29,8 +29,8 @@ const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/scr
 const csp = [
   "default-src 'self'",
   `script-src 'self' ${hashes.join(" ")} https://challenges.cloudflare.com`.replace(/ +/g, " "),
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   // Photos come from the API (disk) or the R2 bucket; blob: images are the previews of picked files in the add forms.
   `img-src 'self' data: blob:${apiOrigin ? ` ${apiOrigin}` : ""}${photosOrigin ? ` ${photosOrigin}` : ""}`,
   `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} https://challenges.cloudflare.com`,

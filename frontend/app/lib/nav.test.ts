@@ -23,6 +23,13 @@ describe("navItems", () => {
     expect(visible.map((i) => i.key)).toEqual(["home", "directory", "properties"]);
     expect(more.map((i) => i.key)).toEqual(["suggestions", "x"]);
   });
+
+  it("makes room for the More menu when it holds the install button", () => {
+    const { visible, more } = bottomNav(navItems(flags(true, true)), true);
+    expect(visible.map((i) => i.key)).toEqual(["home", "directory", "properties"]);
+    expect(more.map((i) => i.key)).toEqual(["suggestions"]);
+    expect(bottomNav(navItems(flags(true, false)), true)).toEqual({ visible: navItems(flags(true, false)), more: [] });
+  });
 });
 
 describe("canonicalUrl", () => {

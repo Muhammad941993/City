@@ -72,7 +72,7 @@ try {
         $site = if ($live) { "https://$domain" } else { "https://$project.pages.dev" }
         Write-Step "Smoke test: $site"
         $smokeArgs = @('scripts/smoke.mjs', $site, $apiUrl)
-        if ($live -and (Test-True $values['Frontend__ApiOnly'])) { $smokeArgs += '--api-only' }
+        if (Test-True $values['Frontend__ApiOnly']) { $smokeArgs += '--api-only' }
         Invoke-Checked 'smoke test' { node @smokeArgs }
     }
 } finally {

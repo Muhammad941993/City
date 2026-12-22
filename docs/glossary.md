@@ -108,6 +108,14 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** A fake database that lives in the app's RAM and disappears when the app stops.
 **In this project:** Used only in Development when `Database:InMemory=true` (decision 002).
 
+### Install prompt (`beforeinstallprompt`)
+**What it is:** A signal some browsers (Chrome, Edge, Samsung Internet) send to a page that can be installed like an app. The page can keep it and open the install window later, once, when the visitor clicks a button. iPhones do not have it.
+**In this project:** `frontend/app/components/Install.tsx` (decision 057).
+
+### ISR (Incremental Static Regeneration)
+**What it is:** A page is prepared once and kept as a ready copy; when the copy gets old, visitors still get it while a new one is made in the background. Between a static file (never changes) and server rendering (made for every visit).
+**In this project:** Not built. An idea for WhatsApp previews of place and property pages (`docs/future-idea.md`).
+
 ### JSON-LD (structured data)
 **What it is:** A block of JSON in the page (`<script type="application/ld+json">`) that describes the page in schema.org vocabulary, such as "this is a LocalBusiness with this phone and these opening hours". Search engines read it; browsers never run it.
 **In this project:** `Seo.PlaceJsonLd` on place pages and `Seo.WebSiteJsonLd` on the home page (decision 021).
@@ -119,6 +127,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Loader (React Router)
 **What it is:** A function exported by a page file that runs on the server before the page is drawn and returns the data the page needs. The page component receives it as `loaderData`.
 **In this project:** `frontend/app/routes/home.tsx` loads `/api/v1/home`; `root.tsx` loads the site settings for every page (decision 031).
+
+### localStorage / sessionStorage
+**What it is:** Small notes a site keeps inside the visitor's own browser. localStorage stays until it is cleared; sessionStorage disappears when the tab is closed. The server never sees them.
+**In this project:** Remember when the install card was last shown, so it returns after 30 days (decision 057).
 
 ### Memory cache (IMemoryCache)
 **What it is:** A key-value store inside the running app's RAM where entries expire after a set time and vanish on restart.
@@ -158,7 +170,7 @@ Terms used in this project, explained simply. Alphabetical.
 
 ### Offer / Wanted (listing kind)
 **What it is:** An offer is a property someone has to sell or rent. A wanted listing is a request: someone looking to buy or rent, with a maximum budget and a minimum size.
-**In this project:** `Property.Kind` (decision 053). The properties page shows offers by default and wanted listings with the filter "مطلوب".
+**In this project:** `Property.Kind` (decisions 053, 056). The properties page and home page show both kinds together; the filter on the properties page narrows to one kind. Global search shows offers only.
 
 ### OpenAPI
 **What it is:** A standard JSON file that lists an API's addresses, parameters and response shapes. Tools can read it to generate client code, such as TypeScript types.
@@ -207,6 +219,10 @@ Terms used in this project, explained simply. Alphabetical.
 ### Resource route (React Router)
 **What it is:** A route with no page, only a loader or action that returns a raw response (a file, JSON, an image).
 **In this project:** `routes/admin-import-template.tsx` serves the CSV template as a download (decision 038).
+
+### Response compression (Brotli, gzip)
+**What it is:** The server squeezes a text answer before sending it and the browser unpacks it, so less mobile data is used.
+**In this project:** JSON answers of the public API, not of the admin API (`Program.cs`, decision 059).
 
 ### S3 API
 **What it is:** The standard way programs talk to file storage (put, get, delete a file), first made by Amazon S3 and copied by R2 and many others.

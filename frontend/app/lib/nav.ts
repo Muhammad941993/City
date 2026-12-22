@@ -14,11 +14,12 @@ export function navItems(features: SiteInfo["features"]): NavItem[] {
   return all.filter((i) => i.on).map(({ on: _, ...item }) => item);
 }
 
-/** Bottom bar on phones: at most 4 tabs; when there are more, the rest go into a "المزيد" (more) menu. */
+/** Bottom bar on phones: at most 4 tabs; when there are more, the rest go into a "المزيد" (more) menu.
+ * `extra`: the menu also holds something that is not a page (the install button), so it needs a tab in any case. */
 export const BOTTOM_MAX = 4;
 
-export function bottomNav(items: NavItem[]): { visible: NavItem[]; more: NavItem[] } {
-  const visible = items.length > BOTTOM_MAX ? items.slice(0, BOTTOM_MAX - 1) : items;
+export function bottomNav(items: NavItem[], extra = false): { visible: NavItem[]; more: NavItem[] } {
+  const visible = items.length + (extra ? 1 : 0) > BOTTOM_MAX ? items.slice(0, BOTTOM_MAX - 1) : items;
   return { visible, more: items.slice(visible.length) };
 }
 

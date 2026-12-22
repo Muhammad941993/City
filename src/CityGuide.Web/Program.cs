@@ -19,8 +19,11 @@ builder.Services.Configure<FrontendOptions>(builder.Configuration.GetSection("Fr
 
 // Development-only: run without PostgreSQL (data is lost on restart). Enable with Database:InMemory=true.
 var useInMemory = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Database:InMemory");
-builder.Services.AddDbContext<AppDbContext>(o =>
+builder.Services.AddSingleton<PublicCache>();
+builder.Services.AddSingleton<PublicCacheInterceptor>();
+builder.Services.AddDbContext<AppDbContext>((services, o) =>
 {
+    o.AddInterceptors(services.GetRequiredService<PublicCacheInterceptor>()); // a save empties the public cache
     if (useInMemory) o.UseInMemoryDatabase(builder.Configuration["Database:InMemoryName"] ?? "cityguide-dev");
     else o.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
 });
@@ -170,10 +173,19 @@ const long DefaultMaxBody = 2 * 1024 * 1024;
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = DefaultMaxBody);
 builder.Services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = DefaultMaxBody);
 
+// JSON answers travel compressed (decision 059). IIS compresses HTML by itself but not JSON.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.MimeTypes = ["application/json"];
+});
+
 var app = builder.Build();
 
 if (trustForwarded)
     app.UseForwardedHeaders();
+// Not for the admin API: its answers can hold secrets (the 2-step key), and compressing a secret can leak it (BREACH attack).
+app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments(PublicApi.Prefix + "/admin"), site => site.UseResponseCompression());
 // CORS first: preflight (OPTIONS) answers must not meet the gate, and refusals still carry the CORS headers.
 // A NUL character in the address, the query string or a JSON body can only be an attack (the database refuses it): turned away at the door.
 app.UseMiddleware<NulGuard>();

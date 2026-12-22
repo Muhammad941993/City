@@ -48,15 +48,19 @@ public static class PublicApi
             captcha.Options.Enabled ? captcha.Options.SiteKey : null);
     }
 
-    private static async Task<List<AreaItem>> Areas(AppDbContext db) =>
-        (await db.AreasAsync()).Select(ApiMapper.Area).ToList();
+    private static Task<List<AreaItem>> Areas(AppDbContext db, PublicCache cache) =>
+        cache.GetAsync("areas", async () => (await db.AreasAsync()).Select(ApiMapper.Area).ToList());
 
-    /// <summary>Home page: categories, emergency numbers and (when properties are on) the 6 newest listings.</summary>
-    private static async Task<HomePage> Home(AppDbContext db, CityClock clock, FeatureService features, ApiMapper map)
+    /// <summary>Home page: categories, emergency numbers and (when properties are on) the 6 latest listings, offers and wanted together like the properties list.</summary>
+    private static Task<HomePage> Home(AppDbContext db, CityClock clock, FeatureService features, ApiMapper map, PublicCache cache) =>
+        // The switches are part of the key: turning a feature on or off changes the answer.
+        cache.GetAsync($"home:{features.IsEnabled(Features.Properties)}:{features.IsEnabled(Features.Images)}", () => LoadHomeAsync(db, clock, features, map));
+
+    private static async Task<HomePage> LoadHomeAsync(AppDbContext db, CityClock clock, FeatureService features, ApiMapper map)
     {
         var categories = await db.TopCategoriesAsync();
         var latest = features.IsEnabled(Features.Properties)
-            ? await PropertySearch.Apply(db.PropertiesWithDetails(), new PropertyFilter(), clock.UtcNow).Take(6).ToListAsync()
+            ? await PropertySearch.Apply(db.PropertiesWithDetails(), new PropertyFilter { Kind = null }, clock.UtcNow).Take(6).ToListAsync()
             : [];
         var emergency = await db.EmergencyAsync();
         return new HomePage(
@@ -66,7 +70,10 @@ public static class PublicApi
     }
 
     /// <summary>All top-level categories with their sub-categories and number of published places.</summary>
-    private static async Task<List<CategoryItem>> Directory(AppDbContext db)
+    private static Task<List<CategoryItem>> Directory(AppDbContext db, PublicCache cache) =>
+        cache.GetAsync("directory", () => LoadDirectoryAsync(db));
+
+    private static async Task<List<CategoryItem>> LoadDirectoryAsync(AppDbContext db)
     {
         var categories = await db.Categories.AsNoTracking()
             .Where(c => c.ParentId == null).Include(c => c.Children).OrderBy(c => c.SortOrder).ToListAsync();
@@ -122,7 +129,7 @@ public static class PublicApi
         const int pageSize = 20; // same as the Razor list
         var filter = new PropertyFilter
         {
-            Kind = kind ?? ListingKind.Offer,
+            Kind = kind, // no kind = offers and wanted together
             Purpose = purpose ?? ListingPurpose.Sale,
             Type = type,
             AreaId = area,

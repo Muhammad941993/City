@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { photoUrl } from "~/lib/api";
 import type { PropertyCard as Property } from "~/lib/types";
+import { FROM_LIST } from "./BackLink";
 import { Icon } from "./Icon";
 
 /** A property listing in a list (port of _PropertyCard.cshtml). */
@@ -9,7 +10,7 @@ export function PropertyCard({ property: p }: { property: Property }) {
   const wanted = p.kind === "Wanted";
   return (
     <article className="card prop-card">
-      <Link className="media" to={url} tabIndex={-1} aria-hidden="true">
+      <Link className="media" to={url} state={FROM_LIST} tabIndex={-1} aria-hidden="true">
         {p.thumbUrl ? (
           <img src={photoUrl(p.thumbUrl)} alt="" loading="lazy" decoding="async" width={480} height={360} />
         ) : (
@@ -24,7 +25,7 @@ export function PropertyCard({ property: p }: { property: Property }) {
           {p.isFeatured && !p.isClosed && <span className="badge badge-featured">مميز</span>}
         </span>
       </Link>
-      <Link className="body" to={url}>
+      <Link className="body" to={url} state={FROM_LIST}>
         <span className="price">{p.priceText}</span>
         <span>{p.title}</span>
         <span className="muted small">

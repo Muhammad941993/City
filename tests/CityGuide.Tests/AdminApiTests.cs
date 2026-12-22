@@ -90,6 +90,57 @@ public class AdminApiTests
     }
 
     [Fact]
+    public async Task Admin_answers_are_never_stored_and_never_compressed_but_public_ones_are_compressed()
+    {
+        await using var f = Create();
+        var c = await SignedIn(f);
+        c.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Encoding", "br, gzip");
+
+        foreach (var path in new[] { "/api/v1/admin/queue", "/api/v1/admin/security" })
+        {
+            var admin = await c.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+            Assert.True(admin.Headers.CacheControl?.NoStore);
+            Assert.Empty(admin.Content.Headers.ContentEncoding);
+        }
+
+        var home = await c.GetAsync("/api/v1/home");
+        Assert.Equal(["br"], home.Content.Headers.ContentEncoding);
+        Assert.NotEqual(true, home.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task Home_and_directory_are_remembered_but_an_approval_or_a_switch_shows_at_once()
+    {
+        await using var f = Create();
+        var (place, property, _) = await SeedAsync(f);
+        var c = await SignedIn(f);
+        async Task<int> Latest() => (await Json(await c.GetAsync("/api/v1/home"))).GetProperty("latestProperties").GetArrayLength();
+        async Task<int> Places() => (await Json(await c.GetAsync("/api/v1/directory"))).EnumerateArray().Sum(x => x.GetProperty("count").GetInt32());
+
+        Assert.Equal(0, await Latest());
+        var before = await Places();
+
+        // The same answer object comes back while nothing is saved.
+        var cache = f.Services.GetRequiredService<CityGuide.Web.Services.PublicCache>();
+        var loads = 0;
+        Task<string> Load() { loads++; return Task.FromResult("x"); }
+        await cache.GetAsync("test", Load);
+        await cache.GetAsync("test", Load);
+        Assert.Equal(1, loads);
+
+        Assert.True((await c.PostAsJsonAsync($"/api/v1/admin/properties/{property}/approve", new { })).IsSuccessStatusCode);
+        Assert.True((await c.PostAsJsonAsync($"/api/v1/admin/places/{place}/approve", new { })).IsSuccessStatusCode);
+        Assert.Equal(1, await Latest());
+        Assert.Equal(before + 1, await Places());
+        await cache.GetAsync("test", Load);
+        Assert.Equal(2, loads);
+
+        Assert.True((await c.PostAsJsonAsync("/api/v1/admin/settings/features/properties", new { enabled = false })).IsSuccessStatusCode);
+        Assert.Equal(0, await Latest());
+    }
+
+    [Fact]
     public async Task A_wrong_password_is_refused_and_the_right_one_opens_the_admin()
     {
         await using var f = Create();

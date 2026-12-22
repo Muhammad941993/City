@@ -2,6 +2,7 @@
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/place";
 import type { RouteHandle } from "~/root";
+import { BackLink } from "~/components/BackLink";
 import { Icon } from "~/components/Icon";
 import { ReportForm } from "~/components/ReportForm";
 import { ShareButton } from "~/components/ShareButton";
@@ -75,9 +76,7 @@ function PlaceView({
     <>
       <div className="page narrow" style={{ margin: "0 auto" }}>
         <div className="row">
-          <Link className="icon-btn" to={`/directory/${d.categorySlug}`} aria-label="رجوع">
-            <Icon name="back" size={22} stroke={2.4} />
-          </Link>
+          <BackLink to={`/directory/${d.categorySlug}`} label="رجوع" />
           <span className="muted">{d.parentCategory ? `${d.parentCategory} · ${p.category}` : p.category}</span>
         </div>
 

@@ -5,8 +5,8 @@ namespace CityGuide.Web.Services;
 /// <summary>Filters from the properties list page (all optional).</summary>
 public class PropertyFilter
 {
-    /// <summary>Offers by default: the list, home page and search never mix in what visitors are looking for (Wanted).</summary>
-    public ListingKind Kind { get; set; } = ListingKind.Offer;
+    /// <summary>Offers by default (global search relies on it). Null = offers and wanted together: the properties list and home page (decision 056).</summary>
+    public ListingKind? Kind { get; set; } = ListingKind.Offer;
     public ListingPurpose? Purpose { get; set; }
     public PropertyType? Type { get; set; }
     public int? AreaId { get; set; }
@@ -28,8 +28,7 @@ public static class PropertySearch
     {
         q = q.WherePubliclyVisible(nowUtc);
 
-        var kind = f.Kind;
-        q = q.Where(p => p.Kind == kind);
+        if (f.Kind is { } kind) q = q.Where(p => p.Kind == kind);
         if (f.Purpose is { } purpose) q = q.Where(p => p.Purpose == purpose);
         if (f.Type is { } type) q = q.Where(p => p.Type == type);
         if (f.AreaId is { } area) q = q.Where(p => p.AreaId == area);

@@ -2,6 +2,7 @@
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/property";
 import type { RouteHandle } from "~/root";
+import { BackLink } from "~/components/BackLink";
 import { Icon } from "~/components/Icon";
 import { ReportForm } from "~/components/ReportForm";
 import { PropertyCard } from "~/components/PropertyCard";
@@ -60,7 +61,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
   const closed = p.isClosed;
   const wanted = p.kind === "Wanted";
   const images = d.images;
-  // Back to the list the visitor came from: the same tab (sale/rent) and the same kind (offers/wanted).
+  // Where "back" goes when the page was opened directly: the same tab (sale/rent) and the same kind (offers/wanted).
   const backFilters = [p.purpose === "Rent" && "purpose=Rent", wanted && "kind=Wanted"].filter(Boolean);
   const backLink = "/properties" + (backFilters.length ? `?${backFilters.join("&")}` : "");
 
@@ -68,13 +69,7 @@ export default function Property({ loaderData: d, actionData, matches }: Route.C
     <>
       <div className="page">
         <div className="row">
-          <Link
-            className="icon-btn"
-            to={backLink}
-            aria-label="رجوع للعقارات"
-          >
-            <Icon name="back" size={22} stroke={2.4} />
-          </Link>
+          <BackLink to={backLink} label="رجوع" />
           <span className="muted">{wanted ? p.purposeText : `عقارات ${p.purposeText}`}</span>
         </div>
 

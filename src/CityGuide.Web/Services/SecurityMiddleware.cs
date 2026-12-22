@@ -31,8 +31,8 @@ public class SecurityHeadersMiddleware(RequestDelegate next)
             h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
             h["X-Frame-Options"] = "DENY";
 
-            // Admin pages are private: never cached, never indexed.
-            if (ctx.Request.Path.StartsWithSegments("/admin"))
+            // Admin pages and the admin API are private: never cached, never indexed.
+            if (ctx.Request.Path.StartsWithSegments("/admin") || ctx.Request.Path.StartsWithSegments(CityGuide.Web.Api.PublicApi.Prefix + "/admin"))
             {
                 h.CacheControl = "no-store";
                 h["X-Robots-Tag"] = "noindex, nofollow";

@@ -3,6 +3,7 @@ import type { Route } from "./+types/home";
 import type { RouteHandle } from "~/root";
 import { Emergency } from "~/components/Emergency";
 import { Icon } from "~/components/Icon";
+import { InstallCard } from "~/components/Install";
 import { PropertyCard } from "~/components/PropertyCard";
 import { apiGet } from "~/lib/api";
 import { pageMeta } from "~/lib/meta";
@@ -97,6 +98,8 @@ export default function Home({ loaderData, matches }: Route.ComponentProps) {
           )}
         </section>
       )}
+
+      <InstallCard />
 
       <Emergency places={emergency} />
     </div>

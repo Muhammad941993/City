@@ -414,10 +414,12 @@ public class ApiTests
         }
         var c = Client(f);
 
-        // Default list, home page and global search: offers only.
-        var list = await JsonAsync(c, "/api/v1/properties");
+        // The list shows offers and wanted together by default; kind=Offer narrows it. The home page shows both kinds too (buy and rent); global search: offers only.
+        var all = await JsonAsync(c, "/api/v1/properties");
+        Assert.Equal(new[] { offerId, wantedId }.OrderBy(i => i), all.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).OrderBy(i => i));
+        var list = await JsonAsync(c, "/api/v1/properties?kind=Offer");
         Assert.Equal(new[] { offerId }, list.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()));
-        Assert.Equal(new[] { offerId }, (await JsonAsync(c, "/api/v1/home")).GetProperty("latestProperties").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()));
+        Assert.Equal(new[] { offerId, wantedId, wantedRentId }.OrderBy(i => i), (await JsonAsync(c, "/api/v1/home")).GetProperty("latestProperties").EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).OrderBy(i => i));
 
         // The filter: wanted to buy and wanted to rent, with their own wording.
         var wantedBuy = (await JsonAsync(c, "/api/v1/properties?kind=Wanted")).GetProperty("items");

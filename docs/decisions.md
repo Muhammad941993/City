@@ -631,7 +631,7 @@ Status: Accepted · Asked user · Superseded by NNN
 
 ## 053 – Wanted listings share the property table: a `Kind` field (Offer / Wanted)
 - **Date:** 2026-12-21
-- **Status:** Asked user
+- **Status:** Asked user · Partly superseded by 056 (what the properties list and home page show)
 - **Context:** Properties could only be offers ("I have a property for sale/rent"). The owner wants visitors to also post what they look for ("I want to buy" / "I need to rent") and to filter for it, without changing the current look.
 - **Options considered:** A – one new field `Kind` on `Property`, same table and screens / B – a separate "requests" table and pages / C – only a text note in the description.
 - **Decision:** A. `Kind` is Offer (default) or Wanted, next to Purpose (Sale/Rent). For a wanted listing the price is the highest budget and the size the smallest ("حتى 900,000 جنيه", "من 100 متر"); photos are optional (an offer still needs one). Admin approval, days, AutoDelete and the photo limit are the same. The default list, home page, global search, similar listings and sitemap show **offers only**; wanted listings appear with the filter "مطلوب" (`?kind=Wanted`) and on their own page, which is `noindex`. Old pages and old forms send no kind, so they keep creating offers. Form fields were also levelled: hints sit under their input and single-line fields share one height.
@@ -663,3 +663,69 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Learn more:** \`Services/ImageStore.cs\` (\`ImageOptions\`), \`tests/CityGuide.Tests/FormsApiTests.cs\`.
 
 (Also in this change: the "clean every JSON string" converter of decision 054 was replaced by a guard that refuses any request with a NUL character in its address, query or JSON body \`Api/NulGuard.cs\`, plus cleaning at the points that reach the database, because a global string converter broke the generated API description used for the frontend types.)
+
+## 056 – Home page and properties list show offers and wanted listings together
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Context:** Decision 053 showed offers only by default. The properties list was then changed to show both kinds, but the home page still asked for offers only, so when only wanted listings were published the home page looked empty while the list had items.
+- **Options considered:** A – both pages show both kinds / B – both pages show offers only / C – keep them different and explain it on the home page.
+- **Decision:** A. The home page shows the 6 latest listings of either kind; the properties list shows both unless the filter picks one. Global search, similar listings and the sitemap keep the rules of 053.
+- **Why:** Two pages that both say "properties" should not disagree. Wanted cards carry a "مطلوب" badge, so visitors can tell them apart.
+- **Trade-offs:** Many new wanted listings can push offers out of the 6 places on the home page.
+- **Revisit if:** That happens (then reserve places for offers, or give wanted listings their own section).
+- **Learn more:** Glossary "Offer / Wanted"; `Api/PublicApi.cs` (`Home`), `Services/PropertySearch.cs`.
+
+## 057 – "Install the app" button: always in the More menu, and a home page card every 30 days
+- **Date:** 2026-12-22
+- **Status:** Asked user
+- **Context:** The browser's own "install this site" message shows once and then stays away, so visitors had no way to find it again.
+- **Options considered:** A – menu item only / B – home page card only / C – both / D – a popup when the site opens.
+- **Decision:** C. "نزّل التطبيق" is always in the "المزيد" menu; on phones a card on the home page (after the latest properties) shows during one visit, then stays away for 30 days. Both open the browser's install window, or show manual steps where there is none (iPhone, Facebook's browser). Both are hidden inside the installed app. The 30 days start when the card was really on screen, and are remembered in the visitor's browser only.
+- **Why:** The menu item is there for those who look for it; the card tells the others without nagging. No API or database change.
+- **Trade-offs:** The browser's own message no longer shows, because our button takes its place. The phone's bottom bar always has a "المزيد" tab now, so "اقترح ميزة" moved into it. An installed app is tied to its address: after a move to an own domain, people must install again.
+- **Revisit if:** The site moves to its own domain, or few people install.
+- **Learn more:** Glossary "Install prompt", "localStorage", "Web app manifest"; `frontend/app/lib/install.ts`, `frontend/app/components/Install.tsx`.
+
+## 058 – The old Razor site is closed on the API host, and admin answers are never stored
+- **Date:** 2026-12-22
+- **Status:** Asked user
+- **Context:** The pages moved to Cloudflare Pages, but the old site, with its own `/admin/login`, still answered on the API address. Two login pages mean two doors to guard, and the old forms lack the newer text cleaning (054).
+- **Options considered:** A – switch it off with `Frontend__ApiOnly=true` / B – delete the Razor pages from the code / C – leave it.
+- **Decision:** A. The API host answers only the API, photos, sitemap, robots.txt, manifest and `/healthz`; everything else is 404. Answers under `/api/v1/admin` now also say `Cache-Control: no-store`, like the admin pages.
+- **Why:** One setting, already built and tested (041), and easy to undo.
+- **Trade-offs:** No fallback site if the Pages site has a problem (set it back to false and deploy the API).
+- **Revisit if:** The new site has been stable for some months (then delete the Razor code).
+- **Learn more:** `Api/ApiHostFilter.cs`, `Services/SecurityMiddleware.cs`.
+
+## 059 – Public API answers are compressed, and home/directory/districts are remembered for a minute
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Context:** JSON went out uncompressed, and every visit asked the database again for the same home page.
+- **Options considered:** A – memory cache emptied by any save / B – only a time limit / C – let browsers or Cloudflare cache the API.
+- **Decision:** A. `PublicCache` keeps the answers for 60 seconds, and a hook on every database save empties it. JSON is compressed (Brotli or gzip), except the admin API.
+- **Why:** With only a time limit, an approved listing would seem missing for a minute. Emptying on every save, not only some, means nothing can be forgotten. Admin answers can hold secrets, and compressing secrets can leak them.
+- **Trade-offs:** The cache lives in one app process; two servers would each have their own. Bulk updates that skip the normal save do not empty it (none are used). A listing that ends can stay on the home page up to a minute longer.
+- **Revisit if:** The API runs on more than one server.
+- **Learn more:** `Services/PublicCache.cs`; glossary "Memory cache", "Response compression".
+
+## 060 – The font is served from our own site
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Context:** Every first visit had to connect to two Google servers before the Arabic font could load.
+- **Options considered:** A – font files from the `@fontsource/ibm-plex-sans-arabic` package / B – keep Google Fonts / C – the phone's own font.
+- **Decision:** A. Same font and weights, only the Arabic and Latin parts (`app/styles/fonts.css`). The two most used weights are preloaded. Google is removed from the security policy.
+- **Why:** Fewer connections on slow data, and Google no longer sees our visitors.
+- **Trade-offs:** One more package; font updates come with package updates.
+- **Revisit if:** The font changes.
+- **Learn more:** `frontend/app/root.tsx`, `frontend/scripts/build-static.mjs`.
+
+## 061 – Loading bar, and a back button that really goes back
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Context:** On slow data a tap seemed to do nothing, and "back" on a property opened a fresh list without the filters or page number.
+- **Options considered:** For back: A – go back in browser history when the visitor came from one of our lists / B – carry the list's address in the link.
+- **Decision:** A thin bar at the top after 150 ms of loading. For back, A: cards mark their link, and `BackLink` goes back in history; a page opened directly gets a normal link to its list.
+- **Why:** Going back in history also restores the scroll position, which B cannot.
+- **Trade-offs:** After sending a report on the page, back opens the normal list, because the mark is gone.
+- **Revisit if:** Visitors get lost with it.
+- **Learn more:** `frontend/app/components/LoadingBar.tsx`, `BackLink.tsx`.

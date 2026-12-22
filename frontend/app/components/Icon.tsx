@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   building: "<path d=\"M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6\"/>",
   phone: "<path d=\"M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z\"/>",
   whatsapp: "<path d=\"M21 12a8 8 0 01-11.8 7L4 20l1.1-4.6A8 8 0 1121 12z\"/>",
+  download: "<path d=\"M12 4v11M7 10.5l5 5 5-5M5 20h14\"/>",
   share: "<path d=\"M14 5l7 7-7 7M21 12H8a5 5 0 00-5 5v1\"/>",
   plus: "<path d=\"M12 5v14M5 12h14\"/>",
   check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
