@@ -66,6 +66,12 @@ public class ImageStore
 
     private static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
+    /// <summary>
+    /// One photo is processed at a time in the whole app; the others wait. An opened photo needs many times its file size
+    /// in memory, and the hosting plan's memory is small.
+    /// </summary>
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
     private readonly ImageOptions _opt;
     private readonly IImageFiles _files;
 
@@ -99,7 +105,17 @@ public class ImageStore
         buffer.Position = 0;
 
         var name = Guid.NewGuid().ToString("N");
-        var error = Process(buffer, out var full, out var thumb);
+        byte[]? full, thumb;
+        string? error;
+        await OneAtATime.WaitAsync(ct);
+        try
+        {
+            error = Process(buffer, out full, out thumb);
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
         if (error is not null)
             return (null, error);
 
@@ -125,7 +141,7 @@ public class ImageStore
         if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
             return "أبعاد الصورة كبيرة جداً.";
 
-        using var decoded = SKBitmap.Decode(codec);
+        using var decoded = Decode(codec);
         if (decoded is null)
             return "مقدرناش نقرا الصورة.";
 
@@ -136,6 +152,28 @@ public class ImageStore
         thumb = EncodeWebp(source, _opt.ThumbWidth);
         return full is null || thumb is null ? "مقدرناش نحفظ الصورة." : null;
     }
+
+    /// <summary>
+    /// Opens the photo at the smallest size that is still at least <see cref="ImageOptions.FullWidth"/> wide.
+    /// JPEG (every phone photo) can be opened at 1/8 steps, which saves most of the memory. Formats that cannot, like PNG, open at full size.
+    /// </summary>
+    private SKBitmap? Decode(SKCodec codec)
+    {
+        var info = codec.Info;
+        var sideways = SwapsSides(codec.EncodedOrigin); // the width we show is the stored height
+        for (var eighths = 1; eighths < 8; eighths++)
+        {
+            var size = codec.GetScaledDimensions(eighths / 8f);
+            if (size.Width >= info.Width || (sideways ? size.Height : size.Width) < _opt.FullWidth)
+                continue;
+            var alpha = info.AlphaType == SKAlphaType.Unpremul ? SKAlphaType.Premul : info.AlphaType;
+            return SKBitmap.Decode(codec, new SKImageInfo(size.Width, size.Height, info.ColorType, alpha));
+        }
+        return SKBitmap.Decode(codec);
+    }
+
+    private static bool SwapsSides(SKEncodedOrigin origin) =>
+        origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 
     private byte[]? EncodeWebp(SKBitmap source, int maxWidth)
     {
@@ -167,7 +205,7 @@ public class ImageStore
         if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
             return null;
 
-        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var swap = SwapsSides(origin);
         int w = src.Width, h = src.Height;
         var dst = new SKBitmap(swap ? h : w, swap ? w : h);
         using var canvas = new SKCanvas(dst);

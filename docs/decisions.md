@@ -729,3 +729,14 @@ Status: Accepted · Asked user · Superseded by NNN
 - **Trade-offs:** After sending a report on the page, back opens the normal list, because the mark is gone.
 - **Revisit if:** Visitors get lost with it.
 - **Learn more:** `frontend/app/components/LoadingBar.tsx`, `BackLink.tsx`.
+
+## 062 – Photos use little server memory, instead of a smaller file limit
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Context:** The hosting plan's memory is small (maybe 512 MB). A photo is unpacked in memory to be resized: a 2 MB file of 48 megapixels needed about 560 MB, and five sent together about 2,750 MB.
+- **Options considered:** A – lower the limit from 5 MB to 3 MB / B – pay for 1 GB / C – open photos at a reduced size, one at a time.
+- **Decision:** C, and the limit stays 5 MB. Also .NET's lower-memory garbage collector (`ServerGarbageCollection=false`).
+- **Why:** Memory depends on the photo's width and height, not its file size, so A would refuse normal phone photos without protecting the server. Measured after C: about 60 MB for one photo, 75 MB for five together.
+- **Trade-offs:** Photos sent at the same moment wait for each other (about half a second each on a PC). PNG files cannot be opened at a reduced size, so a very large PNG still needs a lot of memory for a moment.
+- **Revisit if:** Many people upload at once and wait too long, or the plan gets more memory.
+- **Learn more:** `src/CityGuide.Web/Services/ImageStore.cs`. Glossary: Garbage collector.

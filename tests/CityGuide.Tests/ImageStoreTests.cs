@@ -50,6 +50,68 @@ public class ImageStoreTests : IDisposable
         Assert.Equal(300, full.Width);
     }
 
+    /// <summary>Big JPEGs are opened at a reduced size to save memory; the saved photo must not get smaller or change shape.</summary>
+    [Theory]
+    [InlineData(4000, 3000, 800, 600)]
+    [InlineData(1000, 750, 800, 600)]
+    [InlineData(900, 600, 800, 533)] // no reduced size is wide enough
+    [InlineData(700, 500, 700, 500)]
+    public async Task Big_jpeg_keeps_its_saved_size(int w, int h, int savedW, int savedH)
+    {
+        var (name, error) = await _store.SaveAsync(File(Jpeg(w, h), "a.jpg"));
+        Assert.Null(error);
+        using var full = SKBitmap.Decode(Path.Combine(_dir, name + ".webp"));
+        Assert.Equal(savedW, full.Width);
+        Assert.InRange(full.Height, savedH - 1, savedH + 1); // the reduced size is rounded to whole pixels
+    }
+
+    [Fact]
+    public async Task Big_sideways_phone_photo_is_turned_upright()
+    {
+        // Left half red, right half blue, marked "turn 90 degrees clockwise": red must end up on top.
+        var (name, error) = await _store.SaveAsync(File(Jpeg(4000, 3000, sideways: true), "a.jpg"));
+        Assert.Null(error);
+        using var full = SKBitmap.Decode(Path.Combine(_dir, name + ".webp"));
+        Assert.Equal(800, full.Width);
+        Assert.InRange(full.Height, 1066, 1067);
+        Assert.True(full.GetPixel(400, 100) is { Red: > 200, Blue: < 60 });
+        Assert.True(full.GetPixel(400, 960) is { Blue: > 200, Red: < 60 });
+    }
+
+    [Fact]
+    public async Task Photos_sent_together_are_all_saved()
+    {
+        var photo = Jpeg(2000, 1500);
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => _store.SaveAsync(File(photo, "a.jpg")))));
+        Assert.All(results, r => Assert.Null(r.Error));
+        Assert.Equal(12, Directory.GetFiles(_dir).Length);
+
+        // A refused file must not block the photos after it.
+        Assert.NotNull((await _store.SaveAsync(File([1, 2, 3], "x.jpg"))).Error);
+        Assert.Null((await _store.SaveAsync(File(photo, "a.jpg"))).Error);
+    }
+
+    private static byte[] Jpeg(int w, int h, bool sideways = false)
+    {
+        using var bmp = new SKBitmap(w, h);
+        using (var canvas = new SKCanvas(bmp))
+        using (var red = new SKPaint { Color = SKColors.Red })
+        {
+            canvas.Clear(SKColors.Blue);
+            canvas.DrawRect(0, 0, w / 2f, h, red);
+        }
+        using var data = bmp.Encode(SKEncodedImageFormat.Jpeg, 90);
+        var jpeg = data.ToArray();
+        if (!sideways) return jpeg;
+        byte[] exif =
+        [
+            0xFF, 0xE1, 0, 34, .. "Exif"u8, 0, 0, .. "MM"u8, 0, 42, 0, 0, 0, 8,
+            0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, // orientation = 6
+            0, 0, 0, 0
+        ];
+        return [.. jpeg[..2], .. exif, .. jpeg[2..]];
+    }
+
     [Fact]
     public async Task Rejects_non_images()
     {

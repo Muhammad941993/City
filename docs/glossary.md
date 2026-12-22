@@ -80,6 +80,10 @@ Terms used in this project, explained simply. Alphabetical.
 **What it is:** An on/off switch that shows or hides a feature without changing code.
 **In this project:** The `FeatureSettings` table, managed at `/admin/settings` (decision 003).
 
+### Garbage collector (GC)
+**What it is:** The part of .NET that frees memory the app no longer uses. Its "server" mode is faster but keeps more memory; "workstation" mode keeps less.
+**In this project:** Workstation mode, set in `CityGuide.Web.csproj`, because the hosting memory is small (decision 062).
+
 ### Health check
 **What it is:** A tiny web address a program can call to ask "are you working?". It answers 200 when healthy and 503 when not.
 **In this project:** `/healthz` reports whether the app can reach its database (decision 020, `Services/Health.cs`).
